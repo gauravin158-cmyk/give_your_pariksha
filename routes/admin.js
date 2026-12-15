@@ -15,6 +15,7 @@ const ALLOWED_TABLES = [
   'exams',
   'exam_assignments',
   'questions',
+  'test_cases',
   'exam_questions',
   'exam_sessions',
   'answers',

@@ -3,6 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const questionsModal = new bootstrap.Modal(document.getElementById('questionsModal'));
   const evaluateModal = new bootstrap.Modal(document.getElementById('evaluateModal'));
 
+  const DEFAULT_C = `#include <stdio.h>\n\nint main() {\n    // Read input from stdin and print output to stdout\n    return 0;\n}\n`;
+  const DEFAULT_CPP = `#include <iostream>\nusing namespace std;\n\nint main() {\n    // Read input from stdin and print output to stdout\n    return 0;\n}\n`;
+
   let activeExamIdForQ = null;
   let activeSessionIdForEval = null;
   let examsCache = [];
@@ -16,14 +19,64 @@ document.addEventListener('DOMContentLoaded', () => {
     return new Date(d.getTime() - offset).toISOString().slice(0, 16);
   }
 
+  function addTestCaseRow({ input_data = '', expected_output = '', is_hidden = false } = {}) {
+    const container = document.getElementById('testCasesContainer');
+    const idx = container.children.length + 1;
+    const row = document.createElement('div');
+    row.className = 'border rounded p-2 bg-light tc-row';
+    row.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="small fw-bold tc-label">Test Case #${idx}</span>
+        <div class="d-flex align-items-center gap-3">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input tc-hidden" type="checkbox" ${is_hidden ? 'checked' : ''}>
+            <label class="form-check-label small fw-semibold">Hidden Test Case</label>
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 remove-tc-btn">Remove</button>
+        </div>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <textarea class="form-control form-control-sm font-monospace tc-input" rows="2" placeholder="Input (stdin)">${Pariksha.escapeHtml(input_data)}</textarea>
+        </div>
+        <div class="col-md-6">
+          <textarea class="form-control form-control-sm font-monospace tc-expected" rows="2" placeholder="Expected Output (stdout)">${Pariksha.escapeHtml(expected_output)}</textarea>
+        </div>
+      </div>
+    `;
+    row.querySelector('.remove-tc-btn').addEventListener('click', () => {
+      row.remove();
+      document.querySelectorAll('#testCasesContainer .tc-row').forEach((r, i) => {
+        r.querySelector('.tc-label').textContent = `Test Case #${i + 1}`;
+      });
+    });
+    container.appendChild(row);
+  }
+
+  function resetQuestionForm() {
+    document.getElementById('qEditId').value = '';
+    document.getElementById('questionForm').reset();
+    document.getElementById('qStarterC').value = DEFAULT_C;
+    document.getElementById('qStarterCpp').value = DEFAULT_CPP;
+    document.getElementById('qFormHeading').textContent = 'Add New C/C++ Coding Problem';
+    document.getElementById('saveQBtn').innerHTML = '<i class="bi bi-save me-1"></i>Save Problem &amp; Test Cases';
+    document.getElementById('cancelEditQBtn').classList.add('d-none');
+    document.getElementById('testCasesContainer').innerHTML = '';
+    addTestCaseRow({ input_data: '', expected_output: '', is_hidden: false });
+    addTestCaseRow({ input_data: '', expected_output: '', is_hidden: true });
+  }
+
+  document.getElementById('addTestCaseBtn').addEventListener('click', () => addTestCaseRow());
+  document.getElementById('cancelEditQBtn').addEventListener('click', resetQuestionForm);
+
   document.getElementById('newExamBtn').addEventListener('click', () => {
-    document.getElementById('examModalTitle').textContent = 'Create Examination';
+    document.getElementById('examModalTitle').textContent = 'Create DSA / DAA Assessment';
     document.getElementById('editExamId').value = '';
     document.getElementById('examForm').reset();
     const today = new Date();
     document.getElementById('exDate').value = today.toISOString().slice(0, 10);
     document.getElementById('exStart').value = toLocalInput(today.toISOString());
-    document.getElementById('exEnd').value = toLocalInput(new Date(today.getTime() + 2 * 3600000).toISOString());
+    document.getElementById('exEnd').value = toLocalInput(new Date(today.getTime() + 3 * 3600000).toISOString());
     examModal.show();
   });
 
@@ -32,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const id = document.getElementById('editExamId').value;
     const payload = {
       exam_name: document.getElementById('exName').value.trim(),
-      subject: document.getElementById('exSubject').value.trim(),
+      subject: document.getElementById('exSubject').value,
       exam_date: document.getElementById('exDate').value,
       start_time: new Date(document.getElementById('exStart').value).toISOString(),
       end_time: new Date(document.getElementById('exEnd').value).toISOString(),
@@ -48,10 +101,10 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (id) {
         await Pariksha.apiFetch(`/api/faculty/exams/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-        Pariksha.showToast('Examination updated.', 'success');
+        Pariksha.showToast('Assessment updated.', 'success');
       } else {
         await Pariksha.apiFetch('/api/faculty/exams', { method: 'POST', body: JSON.stringify(payload) });
-        Pariksha.showToast('Examination created and students notified.', 'success');
+        Pariksha.showToast('Assessment created and students notified.', 'success');
       }
       examModal.hide();
       loadAll();
@@ -60,42 +113,42 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Questions Management
-  document.getElementById('qType').addEventListener('change', (e) => {
-    document.getElementById('qOptionsRow').style.display = e.target.value === 'mcq' ? 'block' : 'none';
-  });
-
-  document.getElementById('cancelEditQBtn').addEventListener('click', () => {
-    document.getElementById('qEditId').value = '';
-    document.getElementById('questionForm').reset();
-    document.getElementById('saveQBtn').textContent = 'Add Question';
-    document.getElementById('cancelEditQBtn').classList.add('d-none');
-  });
-
   document.getElementById('questionForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const editQId = document.getElementById('qEditId').value;
-    const type = document.getElementById('qType').value;
+    const tcRows = Array.from(document.querySelectorAll('#testCasesContainer .tc-row'));
+    const testCases = tcRows.map((row) => ({
+      input_data: row.querySelector('.tc-input').value,
+      expected_output: row.querySelector('.tc-expected').value,
+      is_hidden: row.querySelector('.tc-hidden').checked,
+    }));
+
+    if (testCases.length === 0) {
+      Pariksha.showToast('Please add at least one test case.', 'warning');
+      return;
+    }
+
     const payload = {
-      question_text: document.getElementById('qText').value.trim(),
-      question_type: type,
+      title: document.getElementById('qTitle').value.trim(),
+      difficulty: document.getElementById('qDifficulty').value,
       marks: Number(document.getElementById('qMarks').value),
-      correct_answer: document.getElementById('qCorrect').value.trim(),
-      options: type === 'mcq' ? document.getElementById('qOptions').value.split(',').map((s) => s.trim()).filter(Boolean) : null,
+      question_type: 'coding',
+      question_text: document.getElementById('qText').value.trim(),
+      constraints: document.getElementById('qConstraints').value.trim(),
+      starter_code_c: document.getElementById('qStarterC').value,
+      starter_code_cpp: document.getElementById('qStarterCpp').value,
+      testCases,
     };
 
     try {
       if (editQId) {
         await Pariksha.apiFetch(`/api/faculty/questions/${editQId}`, { method: 'PUT', body: JSON.stringify(payload) });
-        Pariksha.showToast('Question updated.', 'success');
+        Pariksha.showToast('Coding problem & test cases updated.', 'success');
       } else {
         await Pariksha.apiFetch(`/api/faculty/exams/${activeExamIdForQ}/questions`, { method: 'POST', body: JSON.stringify(payload) });
-        Pariksha.showToast('Question added to examination.', 'success');
+        Pariksha.showToast('Coding problem added with test cases.', 'success');
       }
-      document.getElementById('qEditId').value = '';
-      document.getElementById('questionForm').reset();
-      document.getElementById('saveQBtn').textContent = 'Add Question';
-      document.getElementById('cancelEditQBtn').classList.add('d-none');
+      resetQuestionForm();
       loadExamQuestions(activeExamIdForQ);
       loadAll();
     } catch (err) {
@@ -107,27 +160,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const data = await Pariksha.apiFetch(`/api/faculty/exams/${examId}/questions`);
     const body = document.getElementById('examQuestionsBody');
     if (!data.questions.length) {
-      body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No questions added yet.</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No coding problems added yet.</td></tr>';
       return;
     }
     body.innerHTML = data.questions
-      .map(
-        (q, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td>
-          <div class="fw-semibold">${Pariksha.escapeHtml(q.question_text)}</div>
-          ${Array.isArray(q.options) ? `<div class="small text-muted">Options: ${q.options.map((o) => Pariksha.escapeHtml(o)).join(' | ')}</div>` : ''}
-        </td>
-        <td><span class="badge bg-secondary">${Pariksha.escapeHtml(q.question_type)}</span></td>
-        <td>${q.marks}</td>
-        <td class="small">${Pariksha.escapeHtml(q.correct_answer || '-')}</td>
-        <td class="text-nowrap">
-          <button class="btn btn-outline-primary btn-sm edit-q-btn" data-id="${q.question_id}">Edit</button>
-          <button class="btn btn-outline-danger btn-sm del-q-btn" data-id="${q.question_id}">Delete</button>
-        </td>
-      </tr>`
-      )
+      .map((q, idx) => {
+        const tcs = q.testCases || [];
+        const hiddenCount = tcs.filter((t) => t.is_hidden).length;
+        const visibleCount = tcs.length - hiddenCount;
+        return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>
+            <div class="fw-semibold">${Pariksha.escapeHtml(q.title || 'Coding Problem')}</div>
+            <div class="small text-muted">${Pariksha.escapeHtml(q.question_text.slice(0, 95))}${q.question_text.length > 95 ? '...' : ''}</div>
+          </td>
+          <td><span class="badge ${q.difficulty === 'Hard' ? 'bg-danger' : q.difficulty === 'Easy' ? 'bg-success' : 'bg-warning text-dark'}">${Pariksha.escapeHtml(q.difficulty || 'Medium')}</span></td>
+          <td>${q.marks}</td>
+          <td class="small">
+            <span class="badge bg-info text-dark">${visibleCount} Visible</span>
+            <span class="badge bg-dark">${hiddenCount} Hidden</span>
+          </td>
+          <td class="text-nowrap">
+            <button class="btn btn-outline-primary btn-sm edit-q-btn" data-id="${q.question_id}">Edit</button>
+            <button class="btn btn-outline-danger btn-sm del-q-btn" data-id="${q.question_id}">Remove</button>
+          </td>
+        </tr>`;
+      })
       .join('');
 
     body.querySelectorAll('.edit-q-btn').forEach((btn) => {
@@ -135,20 +194,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const q = data.questions.find((x) => x.question_id === Number(btn.dataset.id));
         if (!q) return;
         document.getElementById('qEditId').value = q.question_id;
-        document.getElementById('qText').value = q.question_text;
-        document.getElementById('qType').value = q.question_type;
+        document.getElementById('qTitle').value = q.title || '';
+        document.getElementById('qDifficulty').value = q.difficulty || 'Medium';
         document.getElementById('qMarks').value = q.marks;
-        document.getElementById('qCorrect').value = q.correct_answer || '';
-        document.getElementById('qOptions').value = Array.isArray(q.options) ? q.options.join(', ') : '';
-        document.getElementById('qOptionsRow').style.display = q.question_type === 'mcq' ? 'block' : 'none';
-        document.getElementById('saveQBtn').textContent = 'Update Question';
+        document.getElementById('qText').value = q.question_text;
+        document.getElementById('qConstraints').value = q.constraints || '';
+        document.getElementById('qStarterC').value = q.starter_code_c || DEFAULT_C;
+        document.getElementById('qStarterCpp').value = q.starter_code_cpp || DEFAULT_CPP;
+
+        const tcContainer = document.getElementById('testCasesContainer');
+        tcContainer.innerHTML = '';
+        (q.testCases || []).forEach((tc) => addTestCaseRow(tc));
+        if (!q.testCases || q.testCases.length === 0) addTestCaseRow();
+
+        document.getElementById('qFormHeading').textContent = `Editing Problem #${q.question_id}`;
+        document.getElementById('saveQBtn').textContent = 'Update Problem & Test Cases';
         document.getElementById('cancelEditQBtn').classList.remove('d-none');
       });
     });
 
     body.querySelectorAll('.del-q-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Remove this question from the examination?')) return;
+        if (!confirm('Remove this coding problem from the assessment?')) return;
         await Pariksha.apiFetch(`/api/faculty/exams/${examId}/questions/${btn.dataset.id}`, { method: 'DELETE' });
         loadExamQuestions(examId);
         loadAll();
@@ -162,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const s = data.session;
     document.getElementById('evalStudentInfo').innerHTML = `
       <strong>Student:</strong> ${Pariksha.escapeHtml(s.student_name)} (${Pariksha.escapeHtml(s.srn)}) &bull;
-      <strong>Exam:</strong> ${Pariksha.escapeHtml(s.exam_name)} &bull;
+      <strong>Assessment:</strong> ${Pariksha.escapeHtml(s.exam_name)} &bull;
       <strong>Session:</strong> ${Pariksha.statusBadge(s.status)} &bull;
       <strong>Tab Switches:</strong> ${s.tab_switch_count}
     `;
@@ -171,12 +238,15 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(
         (qa, idx) => `
       <div class="border rounded p-3">
-        <div class="d-flex justify-content-between mb-1">
-          <strong>Q${idx + 1}: ${Pariksha.escapeHtml(qa.question_text)}</strong>
-          <span class="badge bg-light text-dark border">Max: ${qa.max_marks}</span>
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong>Q${idx + 1}: ${Pariksha.escapeHtml(qa.title || qa.question_text)}</strong>
+          <div>
+            <span class="badge bg-secondary me-1">${Pariksha.escapeHtml((qa.language || 'cpp').toUpperCase())}</span>
+            <span class="badge bg-info text-dark me-1">Cases: ${qa.testcases_passed || 0} / ${qa.total_testcases || 0}</span>
+            <span class="badge bg-light text-dark border">Max: ${qa.max_marks}</span>
+          </div>
         </div>
-        <div class="small text-muted mb-2">Expected: ${Pariksha.escapeHtml(qa.correct_answer || 'Manual evaluation')}</div>
-        <div class="p-2 bg-light rounded mb-2"><strong>Student Answer:</strong> ${Pariksha.escapeHtml(qa.answer || '(No answer submitted)')}</div>
+        <pre class="bg-dark text-light p-2 rounded small mb-2" style="max-height: 220px; overflow:auto;">${Pariksha.escapeHtml(qa.answer || '// No code submitted')}</pre>
         <div class="d-flex align-items-center gap-2">
           <label class="small fw-semibold mb-0">Marks Awarded:</label>
           <input type="number" class="form-control form-control-sm eval-mark-input" style="width: 100px;"
@@ -231,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td><span class="badge ${s.tab_switch_count >= 4 ? 'bg-danger' : s.tab_switch_count > 0 ? 'bg-warning text-dark' : 'bg-light text-dark border'}">${s.tab_switch_count}</span></td>
         <td>${s.marks !== null ? `<strong>${s.marks}</strong>/${s.maximum_marks} (${s.percentage}%)` : '-'}</td>
         <td>${s.result_status ? Pariksha.statusBadge(s.result_status) : '-'}</td>
-        <td><button class="btn btn-sm btn-outline-primary eval-btn" data-sid="${s.session_id}">Evaluate / View</button></td>
+        <td><button class="btn btn-sm btn-outline-primary eval-btn" data-sid="${s.session_id}">View Code / Grade</button></td>
       </tr>`
       )
       .join('');
@@ -260,15 +330,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const st = dashData.stats;
       document.getElementById('kpiFacExams').textContent = st.total_exams;
       document.getElementById('kpiFacActive').textContent = st.active_exams;
-      document.getElementById('kpiFacPending').textContent = st.pending_evaluations;
+      document.getElementById('kpiFacSub').textContent = st.submitted_count;
       document.getElementById('kpiFacMal').textContent = st.total_violations;
 
       examsCache = examsData.exams || [];
       const filterSel = document.getElementById('filterExamSub');
       const prevVal = filterSel.value;
       filterSel.innerHTML =
-        '<option value="">All Examinations</option>' +
-        examsCache.map((ex) => `<option value="${ex.exam_id}">${Pariksha.escapeHtml(ex.exam_name)}</option>`).join('');
+        '<option value="">All Assessments</option>' +
+        examsCache.map((ex) => `<option value="${ex.exam_id}">[${ex.subject}] ${Pariksha.escapeHtml(ex.exam_name)}</option>`).join('');
       filterSel.value = prevVal;
 
       const examsBody = document.getElementById('facExamsBody');
@@ -277,17 +347,17 @@ document.addEventListener('DOMContentLoaded', () => {
           (ex) => `
         <tr>
           <td><div class="fw-semibold">#${ex.exam_id} ${Pariksha.escapeHtml(ex.exam_name)}</div></td>
-          <td>${Pariksha.escapeHtml(ex.subject)}</td>
+          <td><span class="badge ${ex.subject === 'DSA' ? 'course-pill-dsa' : 'course-pill-daa'}">${Pariksha.escapeHtml(ex.subject)}</span></td>
           <td class="small">
             <div>${Pariksha.formatDateTime(ex.start_time)}</div>
             <div class="text-muted">to ${Pariksha.formatDateTime(ex.end_time)}</div>
           </td>
           <td>${ex.duration}m / ${ex.maximum_marks} marks</td>
           <td><span class="badge bg-light text-dark border">${Pariksha.escapeHtml(ex.assigned_division)}</span></td>
-          <td><button class="btn btn-sm btn-outline-info manage-q-btn" data-id="${ex.exam_id}" data-name="${Pariksha.escapeHtml(ex.exam_name)}">${ex.question_count} Questions</button></td>
+          <td><button class="btn btn-sm btn-outline-primary manage-q-btn" data-id="${ex.exam_id}" data-name="${Pariksha.escapeHtml(ex.exam_name)}">${ex.question_count} Problems &amp; Cases</button></td>
           <td>${Pariksha.statusBadge(ex.status)}</td>
           <td class="text-nowrap">
-            <button class="btn btn-sm btn-outline-primary edit-exam-btn" data-id="${ex.exam_id}">Edit</button>
+            <button class="btn btn-sm btn-outline-secondary edit-exam-btn" data-id="${ex.exam_id}">Edit</button>
             <button class="btn btn-sm btn-outline-danger del-exam-btn" data-id="${ex.exam_id}">Delete</button>
           </td>
         </tr>`
@@ -297,7 +367,8 @@ document.addEventListener('DOMContentLoaded', () => {
       examsBody.querySelectorAll('.manage-q-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeExamIdForQ = Number(btn.dataset.id);
-          document.getElementById('qModalTitle').textContent = `Questions — ${btn.dataset.name}`;
+          document.getElementById('qModalTitle').textContent = `Coding Problems & Test Cases — ${btn.dataset.name}`;
+          resetQuestionForm();
           loadExamQuestions(activeExamIdForQ);
           questionsModal.show();
         });
@@ -307,10 +378,10 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
           const ex = examsCache.find((x) => x.exam_id === Number(btn.dataset.id));
           if (!ex) return;
-          document.getElementById('examModalTitle').textContent = `Edit Exam #${ex.exam_id}`;
+          document.getElementById('examModalTitle').textContent = `Edit Assessment #${ex.exam_id}`;
           document.getElementById('editExamId').value = ex.exam_id;
           document.getElementById('exName').value = ex.exam_name;
-          document.getElementById('exSubject').value = ex.subject;
+          document.getElementById('exSubject').value = ex.subject === 'DAA' ? 'DAA' : 'DSA';
           document.getElementById('exDate').value = String(ex.exam_date).slice(0, 10);
           document.getElementById('exStart').value = toLocalInput(ex.start_time);
           document.getElementById('exEnd').value = toLocalInput(ex.end_time);
@@ -327,14 +398,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       examsBody.querySelectorAll('.del-exam-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          if (!confirm('Delete this examination and all its sessions?')) return;
+          if (!confirm('Delete this assessment and all its sessions?')) return;
           await Pariksha.apiFetch(`/api/faculty/exams/${btn.dataset.id}`, { method: 'DELETE' });
-          Pariksha.showToast('Examination deleted.', 'info');
+          Pariksha.showToast('Assessment deleted.', 'info');
           loadAll();
         });
       });
 
-      // Malpractice
       document.getElementById('facMalSummaryBody').innerHTML = (malData.studentSummaries || [])
         .map(
           (m) => `
@@ -365,7 +435,6 @@ document.addEventListener('DOMContentLoaded', () => {
         )
         .join('');
 
-      // Students (Read-only)
       document.getElementById('facStudentsBody').innerHTML = (studentsData.students || [])
         .map(
           (s) => `
@@ -379,7 +448,6 @@ document.addEventListener('DOMContentLoaded', () => {
         )
         .join('');
 
-      // Reports
       document.getElementById('facReportsBody').innerHTML = (reportsData.reports || [])
         .map(
           (r) => `

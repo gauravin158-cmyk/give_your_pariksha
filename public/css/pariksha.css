@@ -54,8 +54,8 @@ body {
 }
 
 .q-palette-btn {
-  width: 42px;
-  height: 42px;
+  min-width: 42px;
+  height: 36px;
   font-weight: 600;
   border-radius: 8px;
   display: inline-flex;
@@ -87,11 +87,117 @@ body {
   font-size: 0.78rem;
 }
 
+/* HackerRank-style Coding IDE styles */
 .exam-surface {
   user-select: none;
 }
 
 .exam-surface input,
-.exam-surface textarea {
+.exam-surface textarea,
+.exam-surface pre.allow-select {
   user-select: text;
+}
+
+.ide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .ide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.problem-pane {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+
+.code-editor-shell {
+  background: #0f172a;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #1e293b;
+}
+
+.code-editor-toolbar {
+  background: #1e293b;
+  color: #e2e8f0;
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.code-textarea {
+  width: 100%;
+  min-height: 340px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: none;
+  outline: none;
+  padding: 1rem;
+  font-family: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  resize: vertical;
+  tab-size: 4;
+}
+
+.sample-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  font-family: Consolas, monospace;
+  font-size: 0.84rem;
+  white-space: pre-wrap;
+}
+
+.test-console {
+  background: #ffffff;
+  border: 1px solid var(--pariksha-border);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.tc-chip {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.tc-chip.passed {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.tc-chip.failed {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.tc-chip.active {
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.35);
+}
+
+.course-pill-dsa {
+  background-color: #e0e7ff;
+  color: #1e40af;
+}
+
+.course-pill-daa {
+  background-color: #dcfce7;
+  color: #166534;
 }

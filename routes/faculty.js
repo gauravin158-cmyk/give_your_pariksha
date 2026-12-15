@@ -241,7 +241,7 @@ router.delete('/exams/:examId', async (req, res) => {
   }
 });
 
-// Questions for an exam
+// Questions & Test Cases for an exam
 router.get('/exams/:examId/questions', async (req, res) => {
   try {
     const qRes = await pool.query(
@@ -252,16 +252,42 @@ router.get('/exams/:examId/questions', async (req, res) => {
        ORDER BY eq.question_order ASC, q.question_id ASC`,
       [req.params.examId]
     );
-    return res.json({ questions: qRes.rows });
+    const qIds = qRes.rows.map((q) => q.question_id);
+    let tcRows = [];
+    if (qIds.length > 0) {
+      const tcRes = await pool.query(
+        `SELECT * FROM test_cases WHERE question_id = ANY($1::int[]) ORDER BY tc_order ASC, testcase_id ASC`,
+        [qIds]
+      );
+      tcRows = tcRes.rows;
+    }
+    const questions = qRes.rows.map((q) => ({
+      ...q,
+      testCases: tcRows.filter((t) => t.question_id === q.question_id),
+    }));
+    return res.json({ questions });
   } catch (err) {
+    console.error('Load questions error:', err);
     return res.status(500).json({ error: 'Failed to load questions.' });
   }
 });
 
 router.post('/exams/:examId/questions', async (req, res) => {
-  const { question_text, marks, question_type = 'mcq', options = null, correct_answer = '' } = req.body || {};
+  const {
+    title = '',
+    question_text,
+    marks,
+    question_type = 'coding',
+    difficulty = 'Medium',
+    constraints = '',
+    starter_code_c = '',
+    starter_code_cpp = '',
+    options = null,
+    correct_answer = '',
+    testCases = [],
+  } = req.body || {};
   if (!question_text || !marks) {
-    return res.status(400).json({ error: 'Question text and marks are required.' });
+    return res.status(400).json({ error: 'Question statement and marks are required.' });
   }
 
   const client = await pool.connect();
@@ -281,13 +307,20 @@ router.post('/exams/:examId/questions', async (req, res) => {
     }
 
     const qRes = await client.query(
-      `INSERT INTO questions (question_text, marks, question_type, options, correct_answer, subject, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO questions (
+         title, question_text, marks, question_type, difficulty, constraints,
+         starter_code_c, starter_code_cpp, options, correct_answer, subject, created_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [
+        title ? title.trim() : question_text.trim().slice(0, 80),
         question_text.trim(),
         Number(marks),
         question_type,
+        difficulty,
+        constraints ? constraints.trim() : null,
+        starter_code_c || null,
+        starter_code_cpp || null,
         formattedOptions,
         correct_answer ? String(correct_answer).trim() : null,
         examCheck.rows[0].subject,
@@ -295,6 +328,17 @@ router.post('/exams/:examId/questions', async (req, res) => {
       ]
     );
     const question = qRes.rows[0];
+
+    if (Array.isArray(testCases) && testCases.length > 0) {
+      for (let idx = 0; idx < testCases.length; idx++) {
+        const tc = testCases[idx];
+        await client.query(
+          `INSERT INTO test_cases (question_id, input_data, expected_output, is_hidden, tc_order)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [question.question_id, String(tc.input_data ?? ''), String(tc.expected_output ?? ''), Boolean(tc.is_hidden), idx + 1]
+        );
+      }
+    }
 
     const ordRes = await client.query(
       `SELECT COALESCE(MAX(question_order), 0) + 1 AS next_order FROM exam_questions WHERE exam_id = $1`,
@@ -307,7 +351,7 @@ router.post('/exams/:examId/questions', async (req, res) => {
     );
 
     await client.query('COMMIT');
-    await logAudit(req.user.user_id, 'QUESTION_ADDED', `Added question ID ${question.question_id} to exam ${req.params.examId}`, getClientIp(req));
+    await logAudit(req.user.user_id, 'QUESTION_ADDED', `Added question ID ${question.question_id} with ${testCases.length || 0} test cases`, getClientIp(req));
     return res.status(201).json({ question });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -319,8 +363,23 @@ router.post('/exams/:examId/questions', async (req, res) => {
 });
 
 router.put('/questions/:questionId', async (req, res) => {
-  const { question_text, marks, question_type, options, correct_answer } = req.body || {};
+  const {
+    title,
+    question_text,
+    marks,
+    question_type,
+    difficulty,
+    constraints,
+    starter_code_c,
+    starter_code_cpp,
+    options,
+    correct_answer,
+    testCases,
+  } = req.body || {};
+
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     let formattedOptions = options;
     if (question_type === 'true_false') {
       formattedOptions = JSON.stringify(['True', 'False']);
@@ -328,23 +387,60 @@ router.put('/questions/:questionId', async (req, res) => {
       formattedOptions = JSON.stringify(options.filter((o) => String(o).trim() !== ''));
     }
 
-    const upd = await pool.query(
+    const upd = await client.query(
       `UPDATE questions SET
-         question_text = COALESCE($1, question_text),
-         marks = COALESCE($2, marks),
-         question_type = COALESCE($3, question_type),
-         options = COALESCE($4, options),
-         correct_answer = COALESCE($5, correct_answer)
-       WHERE question_id = $6
+         title = COALESCE($1, title),
+         question_text = COALESCE($2, question_text),
+         marks = COALESCE($3, marks),
+         question_type = COALESCE($4, question_type),
+         difficulty = COALESCE($5, difficulty),
+         constraints = COALESCE($6, constraints),
+         starter_code_c = COALESCE($7, starter_code_c),
+         starter_code_cpp = COALESCE($8, starter_code_cpp),
+         options = COALESCE($9, options),
+         correct_answer = COALESCE($10, correct_answer)
+       WHERE question_id = $11
        RETURNING *`,
-      [question_text, marks ? Number(marks) : null, question_type, formattedOptions, correct_answer, req.params.questionId]
+      [
+        title,
+        question_text,
+        marks ? Number(marks) : null,
+        question_type,
+        difficulty,
+        constraints,
+        starter_code_c,
+        starter_code_cpp,
+        formattedOptions,
+        correct_answer,
+        req.params.questionId,
+      ]
     );
-    if (upd.rowCount === 0) return res.status(404).json({ error: 'Question not found.' });
+    if (upd.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Question not found.' });
+    }
+
+    if (Array.isArray(testCases)) {
+      await client.query(`DELETE FROM test_cases WHERE question_id = $1`, [req.params.questionId]);
+      for (let idx = 0; idx < testCases.length; idx++) {
+        const tc = testCases[idx];
+        await client.query(
+          `INSERT INTO test_cases (question_id, input_data, expected_output, is_hidden, tc_order)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [req.params.questionId, String(tc.input_data ?? ''), String(tc.expected_output ?? ''), Boolean(tc.is_hidden), idx + 1]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
     await logAudit(req.user.user_id, 'QUESTION_UPDATED', `Updated question ID ${req.params.questionId}`, getClientIp(req));
     return res.json({ question: upd.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Edit question error:', err);
     return res.status(500).json({ error: 'Failed to update question.' });
+  } finally {
+    client.release();
   }
 });
 
@@ -424,8 +520,9 @@ router.get('/sessions/:sessionId/answers', async (req, res) => {
     const session = sessRes.rows[0];
 
     const qaRes = await pool.query(
-      `SELECT q.question_id, q.question_text, q.marks AS max_marks, q.question_type, q.correct_answer,
-              ans.answer_id, ans.answer, ans.marks_awarded, ans.is_correct, ans.submitted_at
+      `SELECT q.question_id, q.title, q.question_text, q.marks AS max_marks, q.question_type, q.correct_answer,
+              ans.answer_id, ans.answer, ans.language, ans.testcases_passed, ans.total_testcases,
+              ans.marks_awarded, ans.is_correct, ans.submitted_at
        FROM exam_questions eq
        JOIN questions q ON q.question_id = eq.question_id
        LEFT JOIN answers ans ON ans.question_id = q.question_id AND ans.session_id = $1

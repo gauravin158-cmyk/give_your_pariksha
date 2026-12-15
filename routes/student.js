@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../db/pool');
 const { authenticateApi, requireRole, getClientIp } = require('../middleware/auth');
 const { logAudit, createNotification, syncStudentExamNotifications } = require('../utils/audit');
+const { runCodeAgainstTestCases } = require('../utils/codeRunner');
 
 const router = express.Router();
 router.use(authenticateApi, requireRole('Student'));
@@ -32,7 +33,8 @@ async function finalizeAndScoreSession(client, session, exam, finalStatus, actor
   );
 
   const ansRes = await client.query(
-    `SELECT answer_id, question_id, answer FROM answers WHERE session_id = $1`,
+    `SELECT answer_id, question_id, answer, marks_awarded, is_correct, testcases_passed, total_testcases
+     FROM answers WHERE session_id = $1`,
     [session.session_id]
   );
   const ansByQ = {};
@@ -40,11 +42,15 @@ async function finalizeAndScoreSession(client, session, exam, finalStatus, actor
 
   let totalMarks = 0;
   let questionsPassed = 0;
-  let hasSubjective = false;
+  let hasManualOnly = false;
 
   for (const q of qRes.rows) {
     const ans = ansByQ[q.question_id];
-    if (q.question_type === 'mcq' || q.question_type === 'true_false') {
+    if (q.question_type === 'coding') {
+      const awarded = Number(ans?.marks_awarded || 0);
+      totalMarks += awarded;
+      if (ans?.is_correct) questionsPassed += 1;
+    } else if (q.question_type === 'mcq' || q.question_type === 'true_false') {
       const given = (ans?.answer || '').trim().toLowerCase();
       const expected = (q.correct_answer || '').trim().toLowerCase();
       const correct = Boolean(given && expected && given === expected);
@@ -59,17 +65,18 @@ async function finalizeAndScoreSession(client, session, exam, finalStatus, actor
         );
       }
     } else {
-      hasSubjective = true;
+      hasManualOnly = true;
     }
   }
 
+  totalMarks = Number(totalMarks.toFixed(2));
   const maxMarks = Number(exam.maximum_marks) || 1;
   const pct = Number(((totalMarks / maxMarks) * 100).toFixed(2));
 
   let resultStatus = 'pending';
   if (finalStatus === 'terminated') {
     resultStatus = 'terminated';
-  } else if (!hasSubjective) {
+  } else if (!hasManualOnly) {
     resultStatus = pct >= 40 ? 'pass' : 'fail';
   }
 
@@ -124,7 +131,6 @@ function computeRemainingSeconds(session, exam) {
   return Math.max(0, Math.floor((hardDeadlineMs - Date.now()) / 1000));
 }
 
-// Student Dashboard summary
 router.get('/dashboard', async (req, res) => {
   try {
     await syncStudentExamNotifications(req.user);
@@ -285,7 +291,6 @@ router.post('/exams/:examId/start', async (req, res) => {
     );
     const session = sessRes.rows[0];
 
-    // Automatic Attendance = Present
     await client.query(
       `INSERT INTO attendance (exam_id, student_id, status, marked_at)
        VALUES ($1, $2, 'Present', NOW())
@@ -293,7 +298,6 @@ router.post('/exams/:examId/start', async (req, res) => {
       [exam.exam_id, req.user.user_id]
     );
 
-    // Baseline camera monitoring row (ready for future live camera checks)
     await client.query(
       `INSERT INTO camera_monitoring (session_id, student_id, exam_id, camera_status, alert_type, notes)
        VALUES ($1, $2, $3, $4, 'none', $5)`,
@@ -352,7 +356,8 @@ router.get('/sessions/:sessionId', async (req, res) => {
     }
 
     const qRes = await client.query(
-      `SELECT q.question_id, q.question_text, q.marks, q.question_type, q.options, eq.question_order
+      `SELECT q.question_id, q.title, q.question_text, q.marks, q.question_type, q.difficulty,
+              q.constraints, q.starter_code_c, q.starter_code_cpp, q.options, eq.question_order
        FROM exam_questions eq
        JOIN questions q ON q.question_id = eq.question_id
        WHERE eq.exam_id = $1
@@ -360,15 +365,40 @@ router.get('/sessions/:sessionId', async (req, res) => {
       [exam.exam_id]
     );
 
+    const qIds = qRes.rows.map((q) => q.question_id);
+    let tcRows = [];
+    if (qIds.length > 0) {
+      const tcRes = await client.query(
+        `SELECT testcase_id, question_id, input_data, expected_output, is_hidden, tc_order
+         FROM test_cases
+         WHERE question_id = ANY($1::int[])
+         ORDER BY tc_order ASC, testcase_id ASC`,
+        [qIds]
+      );
+      tcRows = tcRes.rows;
+    }
+
+    const questions = qRes.rows.map((q) => {
+      const allTcs = tcRows.filter((t) => t.question_id === q.question_id);
+      const visibleTcs = allTcs.filter((t) => !t.is_hidden);
+      return {
+        ...q,
+        sampleTestCases: visibleTcs,
+        totalTestCaseCount: allTcs.length,
+        hiddenTestCaseCount: allTcs.length - visibleTcs.length,
+      };
+    });
+
     const aRes = await client.query(
-      `SELECT question_id, answer, submitted_at FROM answers WHERE session_id = $1`,
+      `SELECT question_id, answer, language, testcases_passed, total_testcases, last_run_summary, marks_awarded, is_correct, submitted_at
+       FROM answers WHERE session_id = $1`,
       [session.session_id]
     );
 
     return res.json({
       session,
       exam,
-      questions: qRes.rows,
+      questions,
       answers: aRes.rows,
       remainingSeconds,
     });
@@ -381,8 +411,9 @@ router.get('/sessions/:sessionId', async (req, res) => {
   }
 });
 
+// Save draft code/answer
 router.post('/sessions/:sessionId/answer', async (req, res) => {
-  const { questionId, answer } = req.body || {};
+  const { questionId, answer, language = 'cpp' } = req.body || {};
   if (!questionId) return res.status(400).json({ error: 'questionId is required.' });
 
   try {
@@ -401,17 +432,121 @@ router.post('/sessions/:sessionId/answer', async (req, res) => {
     }
 
     await pool.query(
-      `INSERT INTO answers (session_id, question_id, answer, submitted_at)
-       VALUES ($1, $2, $3, NOW())
+      `INSERT INTO answers (session_id, question_id, answer, language, submitted_at)
+       VALUES ($1, $2, $3, $4, NOW())
        ON CONFLICT (session_id, question_id)
-       DO UPDATE SET answer = EXCLUDED.answer, submitted_at = NOW()`,
-      [session.session_id, questionId, answer ?? '']
+       DO UPDATE SET answer = EXCLUDED.answer, language = EXCLUDED.language, submitted_at = NOW()`,
+      [session.session_id, questionId, answer ?? '', language === 'c' ? 'c' : 'cpp']
     );
 
     return res.json({ saved: true });
   } catch (err) {
     console.error('Save answer error:', err);
     return res.status(500).json({ error: 'Failed to save answer.' });
+  }
+});
+
+// HackerRank-style Run & Test against visible + hidden test cases (allows retrying until time ends!)
+router.post('/sessions/:sessionId/run', async (req, res) => {
+  const { questionId, language = 'cpp', code = '', mode = 'all' } = req.body || {};
+  if (!questionId) return res.status(400).json({ error: 'questionId is required.' });
+
+  try {
+    const sessRes = await pool.query(
+      `SELECT es.*, e.duration, e.end_time
+       FROM exam_sessions es
+       JOIN exams e ON e.exam_id = es.exam_id
+       WHERE es.session_id = $1 AND es.student_id = $2`,
+      [req.params.sessionId, req.user.user_id]
+    );
+    if (sessRes.rowCount === 0) return res.status(404).json({ error: 'Session not found.' });
+    const session = sessRes.rows[0];
+
+    if (session.status !== 'in_progress') {
+      return res.status(400).json({ error: `Examination is already ${session.status}.` });
+    }
+
+    const rem = computeRemainingSeconds(session, { duration: session.duration, end_time: session.end_time });
+    if (rem <= 0) {
+      return res.status(400).json({ error: 'Time has expired for this examination.' });
+    }
+
+    const qRes = await pool.query(`SELECT * FROM questions WHERE question_id = $1`, [questionId]);
+    if (qRes.rowCount === 0) return res.status(404).json({ error: 'Question not found.' });
+    const question = qRes.rows[0];
+
+    let tcQuery = `SELECT testcase_id, input_data, expected_output, is_hidden, tc_order
+                   FROM test_cases WHERE question_id = $1`;
+    if (mode === 'sample') {
+      tcQuery += ` AND is_hidden = FALSE`;
+    }
+    tcQuery += ` ORDER BY tc_order ASC, testcase_id ASC`;
+
+    const tcRes = await pool.query(tcQuery, [questionId]);
+    const execSummary = await runCodeAgainstTestCases({
+      language,
+      code,
+      testCases: tcRes.rows,
+    });
+
+    const cleanLang = language === 'c' ? 'c' : 'cpp';
+    let marksAwarded = null;
+    let isCorrect = null;
+
+    if (mode === 'all' && execSummary.totalCount > 0) {
+      marksAwarded = Number(((execSummary.passedCount / execSummary.totalCount) * Number(question.marks)).toFixed(2));
+      isCorrect = execSummary.allPassed;
+    }
+
+    // Save latest code + test result summary while keeping the question open for retry!
+    if (mode === 'all') {
+      await pool.query(
+        `INSERT INTO answers (
+           session_id, question_id, answer, language, testcases_passed, total_testcases,
+           last_run_summary, marks_awarded, is_correct, submitted_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+         ON CONFLICT (session_id, question_id)
+         DO UPDATE SET
+           answer = EXCLUDED.answer,
+           language = EXCLUDED.language,
+           testcases_passed = EXCLUDED.testcases_passed,
+           total_testcases = EXCLUDED.total_testcases,
+           last_run_summary = EXCLUDED.last_run_summary,
+           marks_awarded = EXCLUDED.marks_awarded,
+           is_correct = EXCLUDED.is_correct,
+           submitted_at = NOW()`,
+        [
+          session.session_id,
+          questionId,
+          code,
+          cleanLang,
+          execSummary.passedCount,
+          execSummary.totalCount,
+          JSON.stringify(execSummary),
+          marksAwarded ?? 0,
+          Boolean(isCorrect),
+        ]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO answers (session_id, question_id, answer, language, submitted_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (session_id, question_id)
+         DO UPDATE SET answer = EXCLUDED.answer, language = EXCLUDED.language, submitted_at = NOW()`,
+        [session.session_id, questionId, code, cleanLang]
+      );
+    }
+
+    return res.json({
+      ...execSummary,
+      mode,
+      marksAwarded,
+      maxMarks: question.marks,
+      canRetry: true,
+    });
+  } catch (err) {
+    console.error('Code execution error:', err);
+    return res.status(500).json({ error: 'Failed to compile or run code.' });
   }
 });
 
@@ -439,7 +574,6 @@ router.post('/sessions/:sessionId/malpractice', async (req, res) => {
     const examRes = await client.query(`SELECT * FROM exams WHERE exam_id = $1`, [session.exam_id]);
     const exam = examRes.rows[0];
 
-    // Copy-paste restriction events are logged without incrementing tab-switch termination counter
     if (eventType === 'copy_paste_attempt') {
       await client.query(
         `INSERT INTO malpractice_events (session_id, student_id, exam_id, event_type, warning_number, action_taken, details)
@@ -450,7 +584,7 @@ router.post('/sessions/:sessionId/malpractice', async (req, res) => {
       return res.json({
         terminated: false,
         eventType,
-        message: 'Copy/paste is restricted during this examination. This attempt has been recorded.',
+        message: 'Copy/paste is restricted outside the code editor. This attempt has been recorded.',
       });
     }
 
@@ -545,7 +679,7 @@ router.post('/sessions/:sessionId/warning-5m', async (req, res) => {
       );
     }
     return res.json({ ok: true });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ error: 'Failed to record 5-minute warning.' });
   }
 });
@@ -574,11 +708,11 @@ router.post('/sessions/:sessionId/submit', async (req, res) => {
     for (const item of answers) {
       if (item && item.questionId) {
         await client.query(
-          `INSERT INTO answers (session_id, question_id, answer, submitted_at)
-           VALUES ($1, $2, $3, NOW())
+          `INSERT INTO answers (session_id, question_id, answer, language, submitted_at)
+           VALUES ($1, $2, $3, $4, NOW())
            ON CONFLICT (session_id, question_id)
-           DO UPDATE SET answer = EXCLUDED.answer, submitted_at = NOW()`,
-          [session.session_id, item.questionId, item.answer ?? '']
+           DO UPDATE SET answer = EXCLUDED.answer, language = COALESCE(EXCLUDED.language, answers.language), submitted_at = NOW()`,
+          [session.session_id, item.questionId, item.answer ?? '', item.language === 'c' ? 'c' : 'cpp']
         );
       }
     }

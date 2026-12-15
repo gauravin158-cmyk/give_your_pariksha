@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS exams (
   exam_id SERIAL PRIMARY KEY,
   exam_name VARCHAR(200) NOT NULL,
   subject VARCHAR(120) NOT NULL,
-  instructions TEXT NOT NULL DEFAULT 'Read all questions carefully. Do not switch browser tabs or leave the exam page during the test.',
+  instructions TEXT NOT NULL DEFAULT 'Solve each problem in C or C++. You can run and retry test cases until the exam timer expires.',
   exam_date DATE NOT NULL,
   start_time TIMESTAMPTZ NOT NULL,
   end_time TIMESTAMPTZ NOT NULL,
@@ -65,14 +65,28 @@ CREATE TABLE IF NOT EXISTS exam_assignments (
 
 CREATE TABLE IF NOT EXISTS questions (
   question_id SERIAL PRIMARY KEY,
+  title VARCHAR(200),
   question_text TEXT NOT NULL,
   marks INTEGER NOT NULL CHECK (marks > 0),
-  question_type VARCHAR(30) NOT NULL CHECK (question_type IN ('mcq', 'true_false', 'short_answer', 'coding')),
+  question_type VARCHAR(30) NOT NULL DEFAULT 'coding' CHECK (question_type IN ('mcq', 'true_false', 'short_answer', 'coding')),
+  difficulty VARCHAR(20) NOT NULL DEFAULT 'Medium' CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+  constraints TEXT,
+  starter_code_c TEXT,
+  starter_code_cpp TEXT,
   options JSONB,
   correct_answer TEXT,
   subject VARCHAR(120),
   created_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS test_cases (
+  testcase_id SERIAL PRIMARY KEY,
+  question_id INTEGER NOT NULL REFERENCES questions(question_id) ON DELETE CASCADE,
+  input_data TEXT NOT NULL DEFAULT '',
+  expected_output TEXT NOT NULL DEFAULT '',
+  is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  tc_order INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS exam_questions (
@@ -99,6 +113,10 @@ CREATE TABLE IF NOT EXISTS answers (
   session_id INTEGER NOT NULL REFERENCES exam_sessions(session_id) ON DELETE CASCADE,
   question_id INTEGER NOT NULL REFERENCES questions(question_id) ON DELETE CASCADE,
   answer TEXT,
+  language VARCHAR(16) DEFAULT 'cpp',
+  testcases_passed INTEGER NOT NULL DEFAULT 0,
+  total_testcases INTEGER NOT NULL DEFAULT 0,
+  last_run_summary JSONB,
   marks_awarded NUMERIC(6,2) DEFAULT NULL,
   is_correct BOOLEAN DEFAULT NULL,
   submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -176,3 +194,4 @@ CREATE INDEX IF NOT EXISTS idx_account_lockouts_user ON account_lockouts(user_id
 CREATE INDEX IF NOT EXISTS idx_exam_sessions_exam_student ON exam_sessions(exam_id, student_id);
 CREATE INDEX IF NOT EXISTS idx_malpractice_exam_student ON malpractice_events(exam_id, student_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_test_cases_question ON test_cases(question_id, tc_order);

@@ -12,7 +12,7 @@
   <nav class="navbar navbar-expand-lg navbar-dark navbar-pariksha px-3">
     <div class="container-fluid">
       <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/student">
-        <i class="bi bi-mortarboard-fill"></i> PARIKSHA <span class="badge bg-light text-primary" style="font-size:0.7rem;">Student Portal</span>
+        <i class="bi bi-code-slash"></i> PARIKSHA <span class="badge bg-light text-primary" style="font-size:0.7rem;">DSA &amp; DAA Coding Portal</span>
       </a>
       <div class="d-flex align-items-center gap-3 text-white">
         <div class="text-end d-none d-sm-block">
@@ -35,7 +35,7 @@
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
         <div class="card card-stat bg-white p-3">
-          <div class="text-muted small">Assigned Exams</div>
+          <div class="text-muted small">Assigned Assessments</div>
           <div id="kpiTotalExams" class="fs-3 fw-bold text-primary">0</div>
         </div>
       </div>
@@ -59,9 +59,15 @@
       </div>
     </div>
 
+    <!-- Live Now Spotlight Cards -->
+    <div id="liveSpotlightSection" class="mb-4 d-none">
+      <h2 class="h6 fw-bold text-success text-uppercase mb-2"><i class="bi bi-broadcast me-1"></i>Live Assessments Ready to Solve (C / C++)</h2>
+      <div id="liveSpotlightCards" class="row g-3"></div>
+    </div>
+
     <!-- Navigation Tabs -->
-    <ul class="nav nav-pills nav-pills-pariksha gap-2 mb-3" id="studentTabs" role="tablist">
-      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabExams" type="button"><i class="bi bi-journal-check me-1"></i>Examinations</button></li>
+    <ul class="nav nav-pills nav-pills-pariksha gap-2 mb-3 flex-wrap" id="studentTabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabExams" type="button"><i class="bi bi-journal-code me-1"></i>DSA &amp; DAA Examinations</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabResults" type="button"><i class="bi bi-award me-1"></i>Results</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAttendance" type="button"><i class="bi bi-calendar2-check me-1"></i>Attendance &amp; History</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabNotifications" type="button" id="notifTabBtn"><i class="bi bi-bell me-1"></i>Notifications</button></li>
@@ -71,16 +77,23 @@
       <!-- Examinations -->
       <div class="tab-pane fade show active" id="tabExams">
         <div class="card card-panel p-3">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h5 fw-bold mb-0">Scheduled &amp; Available Examinations</h2>
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h2 class="h5 fw-bold mb-0 me-2">All Scheduled &amp; Completed Assessments</h2>
+              <div class="btn-group btn-group-sm" role="group" id="courseFilterGroup">
+                <button type="button" class="btn btn-primary active" data-course="ALL">All</button>
+                <button type="button" class="btn btn-outline-primary" data-course="DSA">DSA</button>
+                <button type="button" class="btn btn-outline-primary" data-course="DAA">DAA</button>
+              </div>
+            </div>
             <button id="refreshBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Exam</th>
-                  <th>Subject</th>
+                  <th>Assessment</th>
+                  <th>Course</th>
                   <th>Schedule Window</th>
                   <th>Duration</th>
                   <th>Max Marks</th>
@@ -102,12 +115,12 @@
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Examination</th>
-                  <th>Subject</th>
+                  <th>Assessment</th>
+                  <th>Course</th>
                   <th>Date</th>
                   <th>Marks</th>
                   <th>Percentage</th>
-                  <th>Questions Passed</th>
+                  <th>Problems Passed</th>
                   <th>Attendance</th>
                   <th>Result Status</th>
                 </tr>
@@ -126,8 +139,8 @@
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Examination</th>
-                  <th>Subject</th>
+                  <th>Assessment</th>
+                  <th>Course</th>
                   <th>Exam Date</th>
                   <th>Attendance</th>
                   <th>Start Time</th>
@@ -159,31 +172,31 @@
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header bg-primary text-white">
-          <h5 class="modal-title fw-bold" id="instrExamTitle">Examination Instructions</h5>
+          <h5 class="modal-title fw-bold" id="instrExamTitle">Assessment Instructions</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
           <div class="row g-2 mb-3 small">
-            <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Subject:</strong> <span id="instrSubject"></span></div></div>
+            <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Course:</strong> <span id="instrSubject"></span></div></div>
             <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Duration:</strong> <span id="instrDuration"></span> mins</div></div>
             <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Max Marks:</strong> <span id="instrMarks"></span></div></div>
           </div>
           <div class="alert alert-info small mb-3" id="instrBody"></div>
-          <h6 class="fw-bold small text-uppercase text-muted">Anti-Cheating &amp; Examination Rules</h6>
+          <h6 class="fw-bold small text-uppercase text-muted">C / C++ Coding &amp; Proctoring Rules</h6>
           <ul class="small mb-3">
-            <li>Once started, the countdown timer cannot be paused and auto-submits when time reaches zero.</li>
-            <li>You will receive a <strong>5-minute warning</strong> before the examination ends.</li>
-            <li>Your attendance is automatically marked <strong>Present</strong> when you start the exam.</li>
-            <li>Switching browser tabs or leaving the exam page triggers <strong>Warnings 1, 2, and 3</strong>. On the <strong>4th tab switch</strong>, your examination is <strong>automatically terminated</strong>.</li>
-            <li id="instrCopyPasteRule">Copy and paste restrictions apply during this examination.</li>
-            <li id="instrCameraRule">Camera proctoring status: Disabled for this assessment.</li>
+            <li>Write your solution in <strong>C (gcc)</strong> or <strong>C++ (g++)</strong> reading from <code>stdin</code> and printing to <code>stdout</code>.</li>
+            <li>You can run your code against sample and hidden test cases. If any test case fails, you can keep editing and retrying until the timer reaches <code>00:00</code>.</li>
+            <li>You will receive a <strong>5-minute warning</strong> before time expires, and the exam auto-submits at <code>00:00</code>.</li>
+            <li>Your attendance is automatically marked <strong>Present</strong> when you enter the assessment.</li>
+            <li>Switching browser tabs triggers <strong>Warnings 1, 2, and 3</strong>. The <strong>4th tab switch</strong> terminates the exam.</li>
+            <li id="instrCameraRule">Camera monitoring status: Disabled.</li>
           </ul>
           <div id="instrError" class="alert alert-danger py-2 small d-none"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="btn btn-success fw-semibold" id="confirmStartExamBtn">
-            <i class="bi bi-play-circle-fill me-1"></i>Start Examination Now
+            <i class="bi bi-code-square me-1"></i>Start Coding Exam
           </button>
         </div>
       </div>
