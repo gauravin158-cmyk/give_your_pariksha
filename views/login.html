@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pariksha - Secure Online Examination System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/assets/css/pariksha.css" rel="stylesheet">
+</head>
+<body class="min-vh-100 d-flex flex-column">
+  <nav class="navbar navbar-dark navbar-pariksha px-3 py-2">
+    <div class="container">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+        <i class="bi bi-mortarboard-fill"></i>
+        <span>PARIKSHA</span>
+        <span class="badge bg-light text-primary fs-6 fw-semibold ms-1" style="font-size: 0.7rem !important;">Exam Portal</span>
+      </a>
+      <div class="d-flex gap-2">
+        <a href="/register" class="btn btn-outline-light btn-sm">Student Registration</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container my-auto py-4">
+    <div class="row justify-content-center align-items-center g-4">
+      <div class="col-lg-5">
+        <div class="card card-panel shadow-sm p-4">
+          <div class="mb-3">
+            <h1 class="h4 fw-bold mb-1">Sign in to Pariksha</h1>
+            <p class="text-muted small mb-0">Enter your registered Email or SRN and password.</p>
+          </div>
+
+          <div id="lockoutBanner" class="lockout-box p-3 mb-3 d-none" role="alert">
+            <div class="d-flex align-items-center gap-2 text-danger fw-bold mb-1">
+              <i class="bi bi-shield-lock-fill fs-5"></i>
+              <span>Account Locked</span>
+            </div>
+            <div class="small text-dark">
+              Too many failed login attempts for this account.<br>
+              <strong>Try again in: <span id="lockoutCountdown" class="text-danger">24 hours 0 minutes 0 seconds</span></strong>
+            </div>
+          </div>
+
+          <div id="errorAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+          <form id="loginForm" novalidate>
+            <div class="mb-3">
+              <label for="identifier" class="form-label fw-semibold small">Email or SRN / ID</label>
+              <input type="text" class="form-control" id="identifier" placeholder="e.g. aarav@pariksha.edu or PES1UG24CS001" required autocomplete="username">
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label fw-semibold small">Password</label>
+              <input type="password" class="form-control" id="password" placeholder="Enter your password" required autocomplete="current-password">
+            </div>
+            <button type="submit" id="loginBtn" class="btn btn-primary w-100 fw-semibold py-2">
+              <i class="bi bi-box-arrow-in-right me-1"></i> Log In
+            </button>
+          </form>
+
+          <hr class="my-3">
+          <div class="text-center small text-muted">
+            New student? <a href="/register" class="fw-semibold text-decoration-none">Register an account</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card card-panel p-4">
+          <h2 class="h6 fw-bold text-primary mb-2">
+            <i class="bi bi-info-circle-fill me-1"></i> Security & Demo Accounts
+          </h2>
+          <p class="small text-muted mb-3">
+            Pariksha protects accounts with hashed passwords, role-based access control, and per-account 24-hour lockout after 4 consecutive failed attempts.
+          </p>
+
+          <div class="d-grid gap-2">
+            <button type="button" class="btn btn-outline-primary text-start demo-cred-btn" data-id="aarav@pariksha.edu" data-pass="Student@123">
+              <strong>Student:</strong> aarav@pariksha.edu / Student@123 <span class="badge bg-primary float-end">CSE-A</span>
+            </button>
+            <button type="button" class="btn btn-outline-success text-start demo-cred-btn" data-id="ananya.sharma@pariksha.edu" data-pass="Faculty@123">
+              <strong>Faculty:</strong> ananya.sharma@pariksha.edu / Faculty@123 <span class="badge bg-success float-end">FAC001</span>
+            </button>
+            <button type="button" class="btn btn-outline-dark text-start demo-cred-btn" data-id="admin@pariksha.edu" data-pass="Admin@123">
+              <strong>Administrator:</strong> admin@pariksha.edu / Admin@123 <span class="badge bg-dark float-end">ADM001</span>
+            </button>
+            <button type="button" class="btn btn-outline-danger text-start demo-cred-btn" data-id="varun@pariksha.edu" data-pass="Student@123">
+              <strong>Locked Account Demo:</strong> varun@pariksha.edu <span class="badge bg-danger float-end">24h Lock</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/common.js"></script>
+  <script src="/assets/js/login.js"></script>
+</body>
+</html>

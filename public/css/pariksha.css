@@ -1,0 +1,97 @@
+:root {
+  --pariksha-navy: #0f294a;
+  --pariksha-blue: #1d4ed8;
+  --pariksha-bg: #f4f7fb;
+  --pariksha-border: #e2e8f0;
+}
+
+body {
+  background-color: var(--pariksha-bg);
+  color: #1e293b;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.navbar-pariksha {
+  background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 100%);
+  box-shadow: 0 2px 10px rgba(15, 41, 74, 0.15);
+}
+
+.card-stat {
+  border: 1px solid var(--pariksha-border);
+  border-radius: 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.card-panel {
+  border: 1px solid var(--pariksha-border);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.nav-pills-pariksha .nav-link {
+  color: #475569;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 0.55rem 1rem;
+}
+
+.nav-pills-pariksha .nav-link.active {
+  background-color: var(--pariksha-blue);
+  color: #ffffff;
+}
+
+.timer-pill {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+}
+
+.q-palette-btn {
+  width: 42px;
+  height: 42px;
+  font-weight: 600;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.table th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  background-color: #f8fafc;
+}
+
+.table td {
+  vertical-align: middle;
+  font-size: 0.92rem;
+}
+
+.lockout-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 5px solid #dc2626;
+  border-radius: 10px;
+}
+
+.demo-cred-btn {
+  font-size: 0.78rem;
+}
+
+.exam-surface {
+  user-select: none;
+}
+
+.exam-surface input,
+.exam-surface textarea {
+  user-select: text;
+}

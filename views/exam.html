@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Examination - Pariksha</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/assets/css/pariksha.css" rel="stylesheet">
+</head>
+<body class="exam-surface">
+  <!-- Sticky Top Proctoring & Timer Bar -->
+  <nav class="navbar navbar-dark navbar-pariksha sticky-top px-3 py-2">
+    <div class="container-fluid">
+      <div>
+        <div id="examTitle" class="fw-bold text-white">Loading Examination...</div>
+        <div id="examSub" class="text-white-50 small"></div>
+      </div>
+
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span class="badge bg-light text-dark" id="cameraBadge">
+          <i class="bi bi-camera-video-off me-1"></i>Camera: Off
+        </span>
+        <span class="badge bg-warning text-dark" id="warningBadge">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>Warnings: <span id="warningCountText">0 / 3</span>
+        </span>
+        <div id="timerBox" class="timer-pill bg-light text-dark">
+          Time Remaining: <span id="timerText">--:--</span>
+        </div>
+        <button id="submitExamBtn" class="btn btn-success fw-semibold btn-sm px-3">
+          <i class="bi bi-check2-circle me-1"></i>Submit Exam
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <!-- 5-minute warning banner -->
+    <div id="fiveMinAlert" class="alert alert-warning d-none align-items-center justify-content-between" role="alert">
+      <div><i class="bi bi-alarm-fill me-2"></i><strong>5-Minute Warning:</strong> Less than 5 minutes remaining! Your exam will auto-submit at 00:00.</div>
+    </div>
+
+    <!-- Active Exam Workspace -->
+    <div id="examWorkspace" class="row g-4">
+      <div class="col-lg-8">
+        <div class="card card-panel p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <span class="badge bg-primary" id="questionCounterBadge">Question 1</span>
+            <span class="text-muted small fw-semibold" id="questionMarksBadge">Marks: 5</span>
+          </div>
+
+          <h2 id="questionText" class="h5 fw-semibold mb-4">Loading question...</h2>
+
+          <div id="answerArea" class="mb-4"></div>
+
+          <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+            <button id="prevBtn" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-left me-1"></i>Previous
+            </button>
+            <span id="saveIndicator" class="small text-success fw-semibold"></span>
+            <button id="nextBtn" class="btn btn-primary">
+              Next<i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card card-panel p-3 mb-3">
+          <h3 class="h6 fw-bold mb-2">Question Navigator</h3>
+          <div id="questionPalette" class="d-flex flex-wrap gap-2 mb-3"></div>
+          <div class="small text-muted d-flex gap-3">
+            <span><span class="badge bg-success">&nbsp;</span> Answered</span>
+            <span><span class="badge bg-outline-secondary border text-dark">&nbsp;</span> Unanswered</span>
+          </div>
+        </div>
+
+        <div class="card card-panel p-3">
+          <h3 class="h6 fw-bold text-danger mb-2"><i class="bi bi-shield-exclamation me-1"></i>Monitoring Rules</h3>
+          <p class="small text-muted mb-1">Tab switches recorded: <strong id="tabCountSide">0</strong></p>
+          <p class="small text-muted mb-0">Do not switch tabs, open another exam window, or leave this page. The 4th tab switch terminates the exam automatically.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Completion / Termination Screen -->
+    <div id="examFinishedCard" class="card card-panel p-5 text-center mx-auto d-none" style="max-width: 620px;">
+      <div id="finishIcon" class="fs-1 mb-2"></div>
+      <h2 id="finishTitle" class="h4 fw-bold mb-2"></h2>
+      <p id="finishMessage" class="text-muted mb-4"></p>
+      <div id="finishStats" class="bg-light rounded p-3 mb-4 d-none"></div>
+      <a href="/student" class="btn btn-primary fw-semibold">Return to Student Dashboard</a>
+    </div>
+  </main>
+
+  <!-- Malpractice Warning Modal -->
+  <div class="modal fade" id="warningModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-danger">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-octagon-fill me-2"></i>Examination Warning</h5>
+        </div>
+        <div class="modal-body">
+          <p id="warningModalText" class="fw-semibold mb-2"></p>
+          <p class="small text-muted mb-0">All tab switches and monitoring events are permanently stored for Faculty and Administrator review.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" data-bs-dismiss="modal">I Understand, Return to Exam</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit Confirmation Modal -->
+  <div class="modal fade" id="submitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Submit Examination?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Are you sure you want to submit your examination now?</p>
+          <p class="small text-muted mb-0" id="submitSummaryText"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Continue Exam</button>
+          <button type="button" class="btn btn-success fw-semibold" id="confirmSubmitBtn">Yes, Submit Answers</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script src="/assets/js/exam.js"></script>
+</body>
+</html>

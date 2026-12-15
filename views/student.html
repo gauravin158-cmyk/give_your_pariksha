@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard - Pariksha</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/assets/css/pariksha.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark navbar-pariksha px-3">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/student">
+        <i class="bi bi-mortarboard-fill"></i> PARIKSHA <span class="badge bg-light text-primary" style="font-size:0.7rem;">Student Portal</span>
+      </a>
+      <div class="d-flex align-items-center gap-3 text-white">
+        <div class="text-end d-none d-sm-block">
+          <div id="studentName" class="fw-semibold small">Loading...</div>
+          <div id="studentMeta" class="opacity-75" style="font-size: 0.75rem;"></div>
+        </div>
+        <button id="notifBellBtn" class="btn btn-outline-light btn-sm position-relative" type="button">
+          <i class="bi bi-bell-fill"></i>
+          <span id="unreadBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+        </button>
+        <button id="logoutBtn" class="btn btn-light btn-sm fw-semibold" type="button">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Assigned Exams</div>
+          <div id="kpiTotalExams" class="fs-3 fw-bold text-primary">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Live Open Now</div>
+          <div id="kpiLiveExams" class="fs-3 fw-bold text-success">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Exams Attended</div>
+          <div id="kpiAttended" class="fs-3 fw-bold text-info">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Average Score</div>
+          <div id="kpiAvgScore" class="fs-3 fw-bold text-dark">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills nav-pills-pariksha gap-2 mb-3" id="studentTabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabExams" type="button"><i class="bi bi-journal-check me-1"></i>Examinations</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabResults" type="button"><i class="bi bi-award me-1"></i>Results</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAttendance" type="button"><i class="bi bi-calendar2-check me-1"></i>Attendance &amp; History</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabNotifications" type="button" id="notifTabBtn"><i class="bi bi-bell me-1"></i>Notifications</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- Examinations -->
+      <div class="tab-pane fade show active" id="tabExams">
+        <div class="card card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Scheduled &amp; Available Examinations</h2>
+            <button id="refreshBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Exam</th>
+                  <th>Subject</th>
+                  <th>Schedule Window</th>
+                  <th>Duration</th>
+                  <th>Max Marks</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="examsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="tab-pane fade" id="tabResults">
+        <div class="card card-panel p-3">
+          <h2 class="h5 fw-bold mb-3">My Examination Results</h2>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Examination</th>
+                  <th>Subject</th>
+                  <th>Date</th>
+                  <th>Marks</th>
+                  <th>Percentage</th>
+                  <th>Questions Passed</th>
+                  <th>Attendance</th>
+                  <th>Result Status</th>
+                </tr>
+              </thead>
+              <tbody id="resultsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attendance & History -->
+      <div class="tab-pane fade" id="tabAttendance">
+        <div class="card card-panel p-3">
+          <h2 class="h5 fw-bold mb-3">Attendance &amp; Examination History</h2>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Examination</th>
+                  <th>Subject</th>
+                  <th>Exam Date</th>
+                  <th>Attendance</th>
+                  <th>Start Time</th>
+                  <th>Submission Time</th>
+                  <th>Session Status</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notifications -->
+      <div class="tab-pane fade" id="tabNotifications">
+        <div class="card card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Notifications &amp; Reminders</h2>
+            <button id="markAllReadBtn" class="btn btn-outline-primary btn-sm">Mark All Read</button>
+          </div>
+          <div id="notificationsList" class="list-group list-group-flush"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Examination Instructions Modal -->
+  <div class="modal fade" id="instructionsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title fw-bold" id="instrExamTitle">Examination Instructions</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3 small">
+            <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Subject:</strong> <span id="instrSubject"></span></div></div>
+            <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Duration:</strong> <span id="instrDuration"></span> mins</div></div>
+            <div class="col-md-4"><div class="p-2 bg-light rounded"><strong>Max Marks:</strong> <span id="instrMarks"></span></div></div>
+          </div>
+          <div class="alert alert-info small mb-3" id="instrBody"></div>
+          <h6 class="fw-bold small text-uppercase text-muted">Anti-Cheating &amp; Examination Rules</h6>
+          <ul class="small mb-3">
+            <li>Once started, the countdown timer cannot be paused and auto-submits when time reaches zero.</li>
+            <li>You will receive a <strong>5-minute warning</strong> before the examination ends.</li>
+            <li>Your attendance is automatically marked <strong>Present</strong> when you start the exam.</li>
+            <li>Switching browser tabs or leaving the exam page triggers <strong>Warnings 1, 2, and 3</strong>. On the <strong>4th tab switch</strong>, your examination is <strong>automatically terminated</strong>.</li>
+            <li id="instrCopyPasteRule">Copy and paste restrictions apply during this examination.</li>
+            <li id="instrCameraRule">Camera proctoring status: Disabled for this assessment.</li>
+          </ul>
+          <div id="instrError" class="alert alert-danger py-2 small d-none"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-success fw-semibold" id="confirmStartExamBtn">
+            <i class="bi bi-play-circle-fill me-1"></i>Start Examination Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script src="/assets/js/student.js"></script>
+</body>
+</html>

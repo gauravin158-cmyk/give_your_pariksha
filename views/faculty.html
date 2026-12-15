@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Faculty Dashboard - Pariksha</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/assets/css/pariksha.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark navbar-pariksha px-3">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/faculty">
+        <i class="bi bi-mortarboard-fill"></i> PARIKSHA <span class="badge bg-success" style="font-size:0.7rem;">Faculty Portal</span>
+      </a>
+      <div class="d-flex align-items-center gap-3 text-white">
+        <div class="text-end d-none d-sm-block">
+          <div id="facultyName" class="fw-semibold small">Loading...</div>
+          <div id="facultyMeta" class="opacity-75" style="font-size: 0.75rem;"></div>
+        </div>
+        <button id="logoutBtn" class="btn btn-light btn-sm fw-semibold" type="button">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Total Examinations</div>
+          <div id="kpiFacExams" class="fs-3 fw-bold text-primary">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Active / Live Now</div>
+          <div id="kpiFacActive" class="fs-3 fw-bold text-success">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Pending Evaluations</div>
+          <div id="kpiFacPending" class="fs-3 fw-bold text-warning">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card card-stat bg-white p-3">
+          <div class="text-muted small">Malpractice Events</div>
+          <div id="kpiFacMal" class="fs-3 fw-bold text-danger">0</div>
+        </div>
+      </div>
+    </div>
+
+    <ul class="nav nav-pills nav-pills-pariksha gap-2 mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabFacExams" type="button"><i class="bi bi-file-earmark-text me-1"></i>Exams &amp; Questions</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabFacSubmissions" type="button"><i class="bi bi-check2-square me-1"></i>Attendance &amp; Evaluation</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabFacMalpractice" type="button"><i class="bi bi-shield-exclamation me-1"></i>Malpractice &amp; Monitoring</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabFacStudents" type="button"><i class="bi bi-people me-1"></i>Students &amp; Reports</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- Exams & Questions -->
+      <div class="tab-pane fade show active" id="tabFacExams">
+        <div class="card card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="h5 fw-bold mb-0">Manage Examinations</h2>
+            <button id="newExamBtn" class="btn btn-primary btn-sm fw-semibold">
+              <i class="bi bi-plus-lg me-1"></i>Create Examination
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>ID &amp; Name</th>
+                  <th>Subject</th>
+                  <th>Schedule</th>
+                  <th>Duration / Marks</th>
+                  <th>Division</th>
+                  <th>Questions</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="facExamsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attendance & Evaluation -->
+      <div class="tab-pane fade" id="tabFacSubmissions">
+        <div class="card card-panel p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="h5 fw-bold mb-0">Student Attendance, Submissions &amp; Results</h2>
+            <select id="filterExamSub" class="form-select form-select-sm" style="width: 260px;">
+              <option value="">All Examinations</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Examination</th>
+                  <th>Attendance</th>
+                  <th>Session</th>
+                  <th>Tab Switches</th>
+                  <th>Marks / %</th>
+                  <th>Result</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="facSubmissionsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Malpractice & Monitoring -->
+      <div class="tab-pane fade" id="tabFacMalpractice">
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="card card-panel p-3">
+              <h2 class="h5 fw-bold mb-3">Student Violation Summary (Tab Switches, Warnings &amp; Terminations)</h2>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>SRN</th>
+                      <th>Examination</th>
+                      <th>Tab Switches</th>
+                      <th>Warnings</th>
+                      <th>Terminated?</th>
+                      <th>Last Violation</th>
+                    </tr>
+                  </thead>
+                  <tbody id="facMalSummaryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="card card-panel p-3">
+              <h2 class="h5 fw-bold mb-3">Detailed Malpractice Event Log</h2>
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Student</th>
+                      <th>Exam</th>
+                      <th>Event Type</th>
+                      <th>Warning #</th>
+                      <th>Action Taken</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="facMalEventsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Students & Reports -->
+      <div class="tab-pane fade" id="tabFacStudents">
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="card card-panel p-3">
+              <h2 class="h5 fw-bold mb-3">Registered Students (Read-Only)</h2>
+              <div class="table-responsive" style="max-height: 440px;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>SRN</th>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Division</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="facStudentsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card card-panel p-3">
+              <h2 class="h5 fw-bold mb-3">Examination Performance Reports</h2>
+              <div class="table-responsive" style="max-height: 440px;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Examination</th>
+                      <th>Present</th>
+                      <th>Terminated</th>
+                      <th>Avg Marks</th>
+                      <th>Pass / Fail</th>
+                    </tr>
+                  </thead>
+                  <tbody id="facReportsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create/Edit Exam Modal -->
+  <div class="modal fade" id="examModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="examModalTitle">Create Examination</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="examForm">
+          <div class="modal-body">
+            <input type="hidden" id="editExamId">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Examination Name</label>
+                <input type="text" id="exName" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Subject / Course</label>
+                <input type="text" id="exSubject" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Exam Date</label>
+                <input type="date" id="exDate" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Start Time</label>
+                <input type="datetime-local" id="exStart" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">End Time</label>
+                <input type="datetime-local" id="exEnd" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">Duration (mins)</label>
+                <input type="number" id="exDuration" class="form-control" min="5" value="45" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">Maximum Marks</label>
+                <input type="number" id="exMaxMarks" class="form-control" min="1" value="25" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">Assigned Division</label>
+                <select id="exDivision" class="form-select">
+                  <option value="ALL">ALL Divisions</option>
+                  <option value="CSE-A">CSE-A</option>
+                  <option value="CSE-B">CSE-B</option>
+                  <option value="ECE-A">ECE-A</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold">Status</label>
+                <select id="exStatus" class="form-select">
+                  <option value="scheduled">scheduled</option>
+                  <option value="active">active</option>
+                  <option value="completed">completed</option>
+                  <option value="draft">draft</option>
+                  <option value="cancelled">cancelled</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Instructions</label>
+                <textarea id="exInstructions" class="form-control" rows="2">Read all questions carefully. Do not switch tabs during the examination.</textarea>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="exCopyPaste" checked>
+                  <label class="form-check-label small" for="exCopyPaste">Restrict Copy/Paste during exam</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="exCamera">
+                  <label class="form-check-label small" for="exCamera">Enable Camera Monitoring (future module hook)</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-semibold">Save Examination</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Questions Modal -->
+  <div class="modal fade" id="questionsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="qModalTitle">Manage Questions</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="questionForm" class="border rounded p-3 bg-light mb-3">
+            <input type="hidden" id="qEditId">
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Question Text</label>
+                <input type="text" id="qText" class="form-control form-control-sm" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold">Type</label>
+                <select id="qType" class="form-select form-select-sm">
+                  <option value="mcq">MCQ</option>
+                  <option value="true_false">True/False</option>
+                  <option value="short_answer">Short Answer</option>
+                  <option value="coding">Coding</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold">Marks</label>
+                <input type="number" id="qMarks" class="form-control form-control-sm" min="1" value="5" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold">Correct Answer</label>
+                <input type="text" id="qCorrect" class="form-control form-control-sm" placeholder="Exact option / key">
+              </div>
+              <div class="col-md-9" id="qOptionsRow">
+                <label class="form-label small fw-semibold">MCQ Options (comma-separated)</label>
+                <input type="text" id="qOptions" class="form-control form-control-sm" placeholder="Option A, Option B, Option C, Option D">
+              </div>
+              <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold" id="saveQBtn">Add Question</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="cancelEditQBtn">Cancel</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Question</th>
+                  <th>Type</th>
+                  <th>Marks</th>
+                  <th>Correct Answer</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="examQuestionsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evaluate Submission Modal -->
+  <div class="modal fade" id="evaluateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="evalModalTitle">Evaluate Student Submission</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="evalStudentInfo" class="alert alert-light border small mb-3"></div>
+          <div id="evalQuestionsContainer" class="d-grid gap-3"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary fw-semibold" id="saveEvalBtn">Save &amp; Publish Result</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/common.js"></script>
+  <script src="/assets/js/faculty.js"></script>
+</body>
+</html>
