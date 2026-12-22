@@ -1,4 +1,18 @@
 window.Pariksha = {
+  validatePassword(password) {
+    const pwd = String(password ?? '');
+    if (pwd.length !== 8) {
+      return 'Password must be exactly 8 characters long.';
+    }
+    if (!/^[A-Za-z0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]{8}$/.test(pwd)) {
+      return 'Password may contain only alphanumeric (A-Z, a-z, 0-9) and special characters (no spaces).';
+    }
+    if (!/[A-Za-z]/.test(pwd) || !/[0-9]/.test(pwd) || !/[^A-Za-z0-9]/.test(pwd)) {
+      return 'Password must include letters, numbers, and at least one special character (exactly 8 characters).';
+    }
+    return null;
+  },
+
   async apiFetch(url, options = {}) {
     const opts = {
       credentials: 'same-origin',

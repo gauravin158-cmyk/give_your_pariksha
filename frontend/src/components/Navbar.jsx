@@ -3,10 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar({
-  icon = 'bi-mortarboard-fill',
   brandTo = '/',
   badgeText,
-  badgeClass = 'bg-light text-primary',
   userMeta,
   extraActions,
   fluid = true,
@@ -23,11 +21,10 @@ export default function Navbar({
     <nav className="navbar navbar-expand-lg navbar-dark navbar-pariksha px-3 py-2">
       <div className={fluid ? 'container-fluid' : 'container'}>
         <Link className="navbar-brand fw-bold d-flex align-items-center gap-2" to={brandTo}>
-          <i className={`bi ${icon}`} />
           <span>PARIKSHA</span>
           {badgeText && (
-            <span className={`badge ${badgeClass} ms-1`} style={{ fontSize: '0.7rem' }}>
-              {badgeText}
+            <span className="fw-normal opacity-75" style={{ fontSize: '0.85rem' }}>
+              / {badgeText}
             </span>
           )}
         </Link>
@@ -50,7 +47,6 @@ export default function Navbar({
               type="button"
               onClick={handleLogout}
             >
-              <i className="bi bi-box-arrow-right me-1" />
               Logout
             </button>
           )}

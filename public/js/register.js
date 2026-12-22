@@ -6,6 +6,16 @@ document.addEventListener('DOMContentLoaded', () => {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     alertBox.classList.add('d-none');
+
+    const pwd = document.getElementById('password').value;
+    const pwdErr = Pariksha.validatePassword(pwd);
+    if (pwdErr) {
+      alertBox.className = 'alert alert-danger py-2 small';
+      alertBox.textContent = pwdErr;
+      alertBox.classList.remove('d-none');
+      return;
+    }
+
     regBtn.disabled = true;
 
     try {
@@ -16,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
           email: document.getElementById('email').value.trim(),
           srn: document.getElementById('srn').value.trim(),
           division: document.getElementById('division').value,
-          password: document.getElementById('password').value,
+          password: pwd,
         }),
       });
       alertBox.className = 'alert alert-success py-2 small';

@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('examModalTitle').textContent = 'Create DSA / DAA Assessment';
     document.getElementById('editExamId').value = '';
     document.getElementById('examForm').reset();
+    document.getElementById('examFormError').classList.add('d-none');
     const today = new Date();
     document.getElementById('exDate').value = today.toISOString().slice(0, 10);
     document.getElementById('exStart').value = toLocalInput(today.toISOString());
@@ -82,15 +83,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('examForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const errBox = document.getElementById('examFormError');
+    errBox.classList.add('d-none');
+
+    const startVal = document.getElementById('exStart').value;
+    const endVal = document.getElementById('exEnd').value;
+    const durationVal = Number(document.getElementById('exDuration').value);
+    const maxMarksVal = Number(document.getElementById('exMaxMarks').value);
+
+    const startMs = new Date(startVal).getTime();
+    const endMs = new Date(endVal).getTime();
+
+    if (!Number.isFinite(durationVal) || durationVal <= 0 || durationVal > 180) {
+      errBox.textContent = 'Error: Maximum assessment duration is 3 hours (180 minutes).';
+      errBox.classList.remove('d-none');
+      return;
+    }
+    if (endMs <= startMs) {
+      errBox.textContent = 'Error: End time must be after start time.';
+      errBox.classList.remove('d-none');
+      return;
+    }
+    if (endMs - startMs > 180 * 60 * 1000) {
+      errBox.textContent = 'Error: Assessment cannot be conducted for more than 3 hours (180 minutes) between start and end time.';
+      errBox.classList.remove('d-none');
+      return;
+    }
+    if (!Number.isFinite(maxMarksVal) || maxMarksVal <= 0 || maxMarksVal > 100) {
+      errBox.textContent = 'Error: Maximum marks must be less than or equal to 100.';
+      errBox.classList.remove('d-none');
+      return;
+    }
+
     const id = document.getElementById('editExamId').value;
     const payload = {
       exam_name: document.getElementById('exName').value.trim(),
       subject: document.getElementById('exSubject').value,
       exam_date: document.getElementById('exDate').value,
-      start_time: new Date(document.getElementById('exStart').value).toISOString(),
-      end_time: new Date(document.getElementById('exEnd').value).toISOString(),
-      duration: Number(document.getElementById('exDuration').value),
-      maximum_marks: Number(document.getElementById('exMaxMarks').value),
+      start_time: new Date(startVal).toISOString(),
+      end_time: new Date(endVal).toISOString(),
+      duration: durationVal,
+      maximum_marks: maxMarksVal,
       assigned_division: document.getElementById('exDivision').value,
       status: document.getElementById('exStatus').value,
       instructions: document.getElementById('exInstructions').value.trim(),
@@ -109,7 +142,8 @@ document.addEventListener('DOMContentLoaded', () => {
       examModal.hide();
       loadAll();
     } catch (err) {
-      Pariksha.showToast(err.message, 'danger');
+      errBox.textContent = err.message;
+      errBox.classList.remove('d-none');
     }
   });
 
@@ -250,20 +284,51 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="d-flex align-items-center gap-2">
           <label class="small fw-semibold mb-0">Marks Awarded:</label>
           <input type="number" class="form-control form-control-sm eval-mark-input" style="width: 100px;"
-            data-qid="${qa.question_id}" min="0" max="${qa.max_marks}" step="0.5"
+            data-qid="${qa.question_id}" data-max="${qa.max_marks}" min="0" max="${qa.max_marks}" step="0.5"
             value="${qa.marks_awarded !== null && qa.marks_awarded !== undefined ? qa.marks_awarded : 0}">
         </div>
       </div>`
       )
       .join('');
+
+    const refreshEvalTotal = () => {
+      const inputs = Array.from(document.querySelectorAll('.eval-mark-input'));
+      const total = inputs.reduce((acc, inp) => acc + Number(inp.value || 0), 0);
+      const badge = document.getElementById('evalTotalBadge');
+      badge.textContent = `Total Graded Marks: ${total} / 100`;
+      badge.className = total > 100 ? 'fw-bold small text-danger' : 'fw-bold small text-success';
+    };
+    container.querySelectorAll('.eval-mark-input').forEach((inp) => inp.addEventListener('input', refreshEvalTotal));
+    document.getElementById('evalFormError').classList.add('d-none');
+    refreshEvalTotal();
     evaluateModal.show();
   }
 
   document.getElementById('saveEvalBtn').addEventListener('click', async () => {
-    const grades = Array.from(document.querySelectorAll('.eval-mark-input')).map((inp) => ({
-      question_id: Number(inp.dataset.qid),
-      marks_awarded: Number(inp.value || 0),
-    }));
+    const errBox = document.getElementById('evalFormError');
+    errBox.classList.add('d-none');
+    const inputs = Array.from(document.querySelectorAll('.eval-mark-input'));
+    let total = 0;
+    const grades = [];
+
+    for (const inp of inputs) {
+      const val = Number(inp.value || 0);
+      const qMax = Number(inp.dataset.max || 100);
+      if (val < 0 || val > qMax) {
+        errBox.textContent = `Each question's marks must be between 0 and ${qMax}.`;
+        errBox.classList.remove('d-none');
+        return;
+      }
+      total += val;
+      grades.push({ question_id: Number(inp.dataset.qid), marks_awarded: val });
+    }
+
+    if (total > 100) {
+      errBox.textContent = `Total graded marks (${total}) must be less than or equal to 100.`;
+      errBox.classList.remove('d-none');
+      return;
+    }
+
     try {
       const res = await Pariksha.apiFetch(`/api/faculty/sessions/${activeSessionIdForEval}/evaluate`, {
         method: 'POST',
@@ -274,7 +339,8 @@ document.addEventListener('DOMContentLoaded', () => {
       loadSubmissions();
       loadAll();
     } catch (err) {
-      Pariksha.showToast(err.message, 'danger');
+      errBox.textContent = err.message;
+      errBox.classList.remove('d-none');
     }
   });
 
@@ -357,12 +423,31 @@ document.addEventListener('DOMContentLoaded', () => {
           <td><button class="btn btn-sm btn-outline-primary manage-q-btn" data-id="${ex.exam_id}" data-name="${Pariksha.escapeHtml(ex.exam_name)}">${ex.question_count} Problems &amp; Cases</button></td>
           <td>${Pariksha.statusBadge(ex.status)}</td>
           <td class="text-nowrap">
+            ${ex.status === 'scheduled' ? `<button class="btn btn-sm btn-success start-now-btn" data-id="${ex.exam_id}">Start Exam</button>` : ''}
             <button class="btn btn-sm btn-outline-secondary edit-exam-btn" data-id="${ex.exam_id}">Edit</button>
             <button class="btn btn-sm btn-outline-danger del-exam-btn" data-id="${ex.exam_id}">Delete</button>
           </td>
         </tr>`
         )
         .join('');
+
+      examsBody.querySelectorAll('.start-now-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const now = new Date();
+          const ex = examsCache.find((x) => x.exam_id === Number(btn.dataset.id));
+          const durMs = Math.min(180, Number(ex?.duration || 60)) * 60000;
+          await Pariksha.apiFetch(`/api/faculty/exams/${btn.dataset.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              status: 'active',
+              start_time: now.toISOString(),
+              end_time: new Date(now.getTime() + durMs).toISOString(),
+            }),
+          });
+          Pariksha.showToast('Examination started! Students can now access it.', 'success');
+          loadAll();
+        });
+      });
 
       examsBody.querySelectorAll('.manage-q-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -378,6 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
           const ex = examsCache.find((x) => x.exam_id === Number(btn.dataset.id));
           if (!ex) return;
+          document.getElementById('examFormError').classList.add('d-none');
           document.getElementById('examModalTitle').textContent = `Edit Assessment #${ex.exam_id}`;
           document.getElementById('editExamId').value = ex.exam_id;
           document.getElementById('exName').value = ex.exam_name;

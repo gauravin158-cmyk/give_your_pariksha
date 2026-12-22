@@ -71,8 +71,10 @@ document.addEventListener('DOMContentLoaded', () => {
         startBtn.innerHTML = '<i class="bi bi-code-square me-1"></i>Start Coding Exam';
         startBtn.disabled = false;
       } else {
-        startBtn.innerHTML = 'Outside Scheduled Window';
+        startBtn.innerHTML = 'Blocked Until Exam Starts';
         startBtn.disabled = true;
+        errBox.textContent = data.blockedReason || 'Exam access is blocked until the examination is started.';
+        errBox.classList.remove('d-none');
       }
       instrModal.show();
     } catch (err) {
@@ -97,8 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
           actionHtml = `<span class="text-muted small">Already ${Pariksha.escapeHtml(ex.session_status)}</span>`;
         } else if (ex.window_open) {
           actionHtml = `<button class="btn btn-sm btn-success fw-semibold start-exam-btn" data-id="${ex.exam_id}">Solve in C/C++</button>`;
-        } else if (new Date(ex.start_time).getTime() > Date.now()) {
-          actionHtml = `<span class="badge bg-light text-dark border">Starts Soon</span>`;
+        } else if (ex.status !== 'active' || new Date(ex.start_time).getTime() > Date.now()) {
+          actionHtml = `<span class="badge bg-danger bg-opacity-75"><i class="bi bi-lock-fill me-1"></i>Blocked Until Started</span>`;
         } else {
           actionHtml = `<span class="text-muted small">Window Closed</span>`;
         }

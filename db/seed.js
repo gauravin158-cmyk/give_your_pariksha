@@ -127,9 +127,9 @@ async function seed() {
 
     // 5. Exams (ONLY 2 Courses: DSA & DAA — 10 exams total, 2 live right now!)
     const examsData = [
-      // Live Now
-      ['DSA Live Coding Assessment — Arrays, Stacks & Subarrays', 'DSA', 'Write C or C++ solutions reading from stdin and printing to stdout. You can run your code and retry failed test cases until the timer ends.', 0, -1, 5, 60, 30, 'ALL', 'active', true, false, fac1],
-      ['DAA Live Coding Challenge — Greedy, Binary Search & DP', 'DAA', 'Implement optimal C/C++ algorithms. Visible and hidden test cases will validate time/edge cases. Retry freely until submission.', 0, -1, 5, 60, 30, 'ALL', 'active', true, false, fac2],
+      // Live Now (3-hour window max)
+      ['DSA Live Coding Assessment — Arrays, Stacks & Subarrays', 'DSA', 'Write C or C++ solutions reading from stdin and printing to stdout. You can run your code and retry failed test cases until the timer ends.', 0, -0.5, 2.5, 60, 30, 'ALL', 'active', true, false, fac1],
+      ['DAA Live Coding Challenge — Greedy, Binary Search & DP', 'DAA', 'Implement optimal C/C++ algorithms. Visible and hidden test cases will validate time/edge cases. Retry freely until submission.', 0, -0.5, 2.5, 60, 30, 'ALL', 'active', true, false, fac2],
       // Upcoming (1 starting in ~12 mins for 15-min reminder demo!)
       ['DSA — Trees, Queues & Hashing Lab Test', 'DSA', 'Solve C/C++ tree and queue problems within 45 minutes.', 0, 0.2, 2.2, 45, 20, 'CSE-A', 'scheduled', true, false, fac1],
       ['DAA — Dynamic Programming & Knapsack Midterm', 'DAA', 'Solve classic DP optimization problems in C or C++.', 1, 24, 26, 60, 30, 'ALL', 'scheduled', true, false, fac2],

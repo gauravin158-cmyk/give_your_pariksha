@@ -535,14 +535,54 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
     }
 
+    // Strict No-Paste enforcement inside the answer/code editor (plus copy/cut restriction)
+    const blockPasteAndLog = (e, reason) => {
+      e.preventDefault();
+      e.stopPropagation();
+      reportViolation('copy_paste_attempt', reason);
+    };
+
+    codeEditor.addEventListener('paste', (e) => blockPasteAndLog(e, 'Blocked paste into answer editor'));
+    codeEditor.addEventListener('drop', (e) => blockPasteAndLog(e, 'Blocked drag-and-drop into answer editor'));
+    codeEditor.addEventListener('dragover', (e) => e.preventDefault());
+    codeEditor.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      Pariksha.showToast('Right-click paste is disabled in the answer editor.', 'warning');
+    });
+    codeEditor.addEventListener('beforeinput', (e) => {
+      if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromPasteAsQuotation' || e.inputType === 'insertFromDrop') {
+        blockPasteAndLog(e, `Blocked ${e.inputType} into answer editor`);
+      }
+    });
+    codeEditor.addEventListener('keydown', (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if ((mod && e.key.toLowerCase() === 'v') || (e.shiftKey && e.key === 'Insert')) {
+        blockPasteAndLog(e, 'Blocked keyboard paste shortcut in answer editor');
+      }
+    });
+
     if (exam.copy_paste_restricted) {
       ['copy', 'cut', 'paste', 'contextmenu'].forEach((evt) => {
-        document.addEventListener(evt, (e) => {
-          // Allow editing inside the student's code editor, restrict copying problem text
-          if (e.target && e.target.id === 'codeEditor') return;
-          e.preventDefault();
-          reportViolation('copy_paste_attempt', `Blocked ${evt} outside code editor`);
-        });
+        document.addEventListener(
+          evt,
+          (e) => {
+            if (evt === 'paste') {
+              blockPasteAndLog(e, 'Blocked paste during exam');
+              return;
+            }
+            if (evt === 'contextmenu') {
+              e.preventDefault();
+              return;
+            }
+            if (e.target && e.target.id === 'codeEditor' && (evt === 'copy' || evt === 'cut')) {
+              blockPasteAndLog(e, `Blocked ${evt} in answer editor`);
+              return;
+            }
+            blockPasteAndLog(e, `Blocked ${evt} during exam`);
+          },
+          true
+        );
       });
     }
   } catch (err) {

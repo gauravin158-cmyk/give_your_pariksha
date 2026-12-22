@@ -8,6 +8,7 @@ const {
   resolveUserFromRequest,
 } = require('../middleware/auth');
 const { logAudit, createNotification } = require('../utils/audit');
+const { validatePassword } = require('../utils/validators');
 
 const router = express.Router();
 
@@ -22,8 +23,9 @@ router.post('/register', async (req, res) => {
   if (!name || !email || !srn || !password) {
     return res.status(400).json({ error: 'Name, email, SRN, and password are required.' });
   }
-  if (String(password).length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  const pwdError = validatePassword(password);
+  if (pwdError) {
+    return res.status(400).json({ error: pwdError });
   }
 
   try {

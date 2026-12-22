@@ -255,12 +255,12 @@
                 <input type="datetime-local" id="exEnd" class="form-control" required>
               </div>
               <div class="col-md-3">
-                <label class="form-label small fw-semibold">Duration (mins)</label>
-                <input type="number" id="exDuration" class="form-control" min="5" value="60" required>
+                <label class="form-label small fw-semibold">Duration (max 180 mins / 3 hrs)</label>
+                <input type="number" id="exDuration" class="form-control" min="5" max="180" value="60" required>
               </div>
               <div class="col-md-3">
-                <label class="form-label small fw-semibold">Maximum Marks</label>
-                <input type="number" id="exMaxMarks" class="form-control" min="1" value="30" required>
+                <label class="form-label small fw-semibold">Max Marks (max 100)</label>
+                <input type="number" id="exMaxMarks" class="form-control" min="1" max="100" value="30" required>
               </div>
               <div class="col-md-3">
                 <label class="form-label small fw-semibold">Assigned Division</label>
@@ -287,7 +287,7 @@
               <div class="col-md-6">
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="exCopyPaste" checked>
-                  <label class="form-check-label small" for="exCopyPaste">Restrict Copy/Paste outside editor</label>
+                  <label class="form-check-label small" for="exCopyPaste">Block Copy/Cut &amp; Paste in Answer Editor</label>
                 </div>
               </div>
               <div class="col-md-6">
@@ -295,6 +295,9 @@
                   <input class="form-check-input" type="checkbox" id="exCamera">
                   <label class="form-check-label small" for="exCamera">Enable Camera Monitoring (future hook)</label>
                 </div>
+              </div>
+              <div class="col-12">
+                <div id="examFormError" class="alert alert-danger py-2 small d-none mb-0"></div>
               </div>
             </div>
           </div>
@@ -336,8 +339,8 @@
                 </select>
               </div>
               <div class="col-md-3">
-                <label class="form-label small fw-semibold">Marks</label>
-                <input type="number" id="qMarks" class="form-control form-control-sm" min="1" value="10" required>
+                <label class="form-label small fw-semibold">Marks (max 100)</label>
+                <input type="number" id="qMarks" class="form-control form-control-sm" min="1" max="100" value="10" required>
               </div>
               <div class="col-md-8">
                 <label class="form-label small fw-semibold">Problem Description (stdin / stdout specification)</label>
@@ -406,12 +409,16 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <div id="evalStudentInfo" class="alert alert-light border small mb-3"></div>
+          <div id="evalStudentInfo" class="alert alert-light border small mb-2"></div>
+          <div id="evalFormError" class="alert alert-danger py-2 small d-none mb-2"></div>
           <div id="evalQuestionsContainer" class="d-grid gap-3"></div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-primary fw-semibold" id="saveEvalBtn">Save &amp; Publish Result</button>
+        <div class="modal-footer justify-content-between">
+          <div id="evalTotalBadge" class="fw-bold small">Total Graded Marks: 0 / 100</div>
+          <div>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="button" class="btn btn-primary fw-semibold" id="saveEvalBtn">Save &amp; Publish Result</button>
+          </div>
         </div>
       </div>
     </div>

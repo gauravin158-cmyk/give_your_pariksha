@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../db/pool');
 const { authenticateApi, requireRole, getClientIp } = require('../middleware/auth');
 const { logAudit, createNotification } = require('../utils/audit');
+const { validateAssessmentSchedule } = require('../utils/validators');
 
 const router = express.Router();
 router.use(authenticateApi, requireRole('Faculty', 'Admin'));
@@ -80,6 +81,10 @@ router.post('/exams', async (req, res) => {
 
   if (!exam_name || !subject || !exam_date || !start_time || !end_time || !duration || !maximum_marks) {
     return res.status(400).json({ error: 'All examination schedule and marks fields are required.' });
+  }
+  const schedErr = validateAssessmentSchedule({ duration, maximum_marks, start_time, end_time });
+  if (schedErr) {
+    return res.status(400).json({ error: schedErr });
   }
 
   const client = await pool.connect();
@@ -170,6 +175,23 @@ router.put('/exams/:examId', async (req, res) => {
   const ip = getClientIp(req);
   try {
     await client.query('BEGIN');
+    const currentExamRes = await client.query(`SELECT duration, maximum_marks, start_time, end_time FROM exams WHERE exam_id = $1`, [req.params.examId]);
+    if (currentExamRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Examination not found.' });
+    }
+    const cur = currentExamRes.rows[0];
+    const schedErr = validateAssessmentSchedule({
+      duration: duration !== undefined ? duration : cur.duration,
+      maximum_marks: maximum_marks !== undefined ? maximum_marks : cur.maximum_marks,
+      start_time: start_time || cur.start_time,
+      end_time: end_time || cur.end_time,
+    });
+    if (schedErr) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: schedErr });
+    }
+
     const upd = await client.query(
       `UPDATE exams SET
          exam_name = COALESCE($1, exam_name),
@@ -289,6 +311,9 @@ router.post('/exams/:examId/questions', async (req, res) => {
   if (!question_text || !marks) {
     return res.status(400).json({ error: 'Question statement and marks are required.' });
   }
+  if (Number(marks) <= 0 || Number(marks) > 100) {
+    return res.status(400).json({ error: 'Question marks must be between 1 and 100.' });
+  }
 
   const client = await pool.connect();
   try {
@@ -376,6 +401,10 @@ router.put('/questions/:questionId', async (req, res) => {
     correct_answer,
     testCases,
   } = req.body || {};
+
+  if (marks !== undefined && marks !== null && (Number(marks) <= 0 || Number(marks) > 100)) {
+    return res.status(400).json({ error: 'Question marks must be between 1 and 100.' });
+  }
 
   const client = await pool.connect();
   try {
@@ -567,6 +596,32 @@ router.post('/sessions/:sessionId/evaluate', async (req, res) => {
     }
     const session = sessRes.rows[0];
 
+    const qaInfoRes = await client.query(
+      `SELECT q.question_id, q.marks AS max_marks
+       FROM exam_questions eq
+       JOIN questions q ON q.question_id = eq.question_id
+       WHERE eq.exam_id = $1`,
+      [session.exam_id]
+    );
+    const maxMarksMap = {};
+    for (const row of qaInfoRes.rows) {
+      maxMarksMap[row.question_id] = Number(row.max_marks);
+    }
+
+    for (const g of grades) {
+      if (!g.question_id) continue;
+      const awarded = Number(g.marks_awarded ?? 0);
+      if (!Number.isFinite(awarded) || awarded < 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Marks awarded cannot be negative.' });
+      }
+      const qMax = maxMarksMap[Number(g.question_id)];
+      if (qMax !== undefined && awarded > qMax) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: `Marks awarded (${awarded}) cannot exceed question maximum (${qMax}).` });
+      }
+    }
+
     for (const g of grades) {
       if (!g.question_id) continue;
       const awarded = Number(g.marks_awarded || 0);
@@ -592,6 +647,10 @@ router.post('/sessions/:sessionId/evaluate', async (req, res) => {
     );
 
     const totalMarks = Number(sumRes.rows[0].total_marks);
+    if (totalMarks > 100) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `Total graded marks (${totalMarks}) must be less than or equal to 100.` });
+    }
     const maxMarks = Number(session.maximum_marks) || 1;
     const pct = Number(((totalMarks / maxMarks) * 100).toFixed(2));
     const computedStatus =

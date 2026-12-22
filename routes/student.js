@@ -181,7 +181,7 @@ router.get('/dashboard', async (req, res) => {
     const exams = examsRes.rows.map((ex) => {
       const startMs = new Date(ex.start_time).getTime();
       const endMs = new Date(ex.end_time).getTime();
-      const windowOpen = (ex.status === 'active' || ex.status === 'scheduled') && now >= startMs && now <= endMs;
+      const windowOpen = ex.status === 'active' && now >= startMs && now <= endMs;
       return { ...ex, window_open: windowOpen };
     });
 
@@ -220,12 +220,13 @@ router.get('/exams/:examId/instructions', async (req, res) => {
     const now = Date.now();
     const startMs = new Date(exam.start_time).getTime();
     const endMs = new Date(exam.end_time).getTime();
-    const windowOpen = (exam.status === 'active' || exam.status === 'scheduled') && now >= startMs && now <= endMs;
+    const windowOpen = exam.status === 'active' && now >= startMs && now <= endMs;
 
     return res.json({
       exam,
       session: sessRes.rows[0] || null,
       windowOpen,
+      blockedReason: windowOpen ? null : 'Exam access is blocked until the examination is started.',
       serverTime: new Date().toISOString(),
     });
   } catch (err) {
@@ -276,10 +277,10 @@ router.post('/exams/:examId/start', async (req, res) => {
     const now = Date.now();
     const startMs = new Date(exam.start_time).getTime();
     const endMs = new Date(exam.end_time).getTime();
-    if (!['active', 'scheduled'].includes(exam.status) || now < startMs || now > endMs) {
+    if (exam.status !== 'active' || now < startMs || now > endMs) {
       await client.query('ROLLBACK');
       return res.status(403).json({
-        error: 'This examination can only be started during its scheduled time window.',
+        error: 'Exam access is blocked until the examination is started.',
       });
     }
 
@@ -338,6 +339,9 @@ router.get('/sessions/:sessionId', async (req, res) => {
 
     const examRes = await client.query(`SELECT * FROM exams WHERE exam_id = $1`, [session.exam_id]);
     const exam = examRes.rows[0];
+    if (session.status === 'in_progress' && (exam.status !== 'active' || Date.now() < new Date(exam.start_time).getTime())) {
+      return res.status(403).json({ error: 'Exam access is blocked until the examination is started.' });
+    }
 
     const remainingSeconds = computeRemainingSeconds(session, exam);
     if (session.status === 'in_progress' && remainingSeconds <= 0) {
@@ -418,7 +422,7 @@ router.post('/sessions/:sessionId/answer', async (req, res) => {
 
   try {
     const sessRes = await pool.query(
-      `SELECT es.*, e.duration, e.end_time
+      `SELECT es.*, e.duration, e.end_time, e.start_time, e.status AS exam_status
        FROM exam_sessions es
        JOIN exams e ON e.exam_id = es.exam_id
        WHERE es.session_id = $1 AND es.student_id = $2`,
@@ -426,6 +430,10 @@ router.post('/sessions/:sessionId/answer', async (req, res) => {
     );
     if (sessRes.rowCount === 0) return res.status(404).json({ error: 'Session not found.' });
     const session = sessRes.rows[0];
+
+    if (session.exam_status !== 'active' || Date.now() < new Date(session.start_time).getTime()) {
+      return res.status(403).json({ error: 'Exam access is blocked until the examination is started.' });
+    }
 
     if (session.status !== 'in_progress') {
       return res.status(400).json({ error: `Cannot save answer; session is ${session.status}.` });
@@ -453,7 +461,7 @@ router.post('/sessions/:sessionId/run', async (req, res) => {
 
   try {
     const sessRes = await pool.query(
-      `SELECT es.*, e.duration, e.end_time
+      `SELECT es.*, e.duration, e.end_time, e.start_time, e.status AS exam_status
        FROM exam_sessions es
        JOIN exams e ON e.exam_id = es.exam_id
        WHERE es.session_id = $1 AND es.student_id = $2`,
@@ -461,6 +469,10 @@ router.post('/sessions/:sessionId/run', async (req, res) => {
     );
     if (sessRes.rowCount === 0) return res.status(404).json({ error: 'Session not found.' });
     const session = sessRes.rows[0];
+
+    if (session.exam_status !== 'active' || Date.now() < new Date(session.start_time).getTime()) {
+      return res.status(403).json({ error: 'Exam access is blocked until the examination is started.' });
+    }
 
     if (session.status !== 'in_progress') {
       return res.status(400).json({ error: `Examination is already ${session.status}.` });
@@ -573,6 +585,9 @@ router.post('/sessions/:sessionId/malpractice', async (req, res) => {
 
     const examRes = await client.query(`SELECT * FROM exams WHERE exam_id = $1`, [session.exam_id]);
     const exam = examRes.rows[0];
+    if (session.status === 'in_progress' && (exam.status !== 'active' || Date.now() < new Date(exam.start_time).getTime())) {
+      return res.status(403).json({ error: 'Exam access is blocked until the examination is started.' });
+    }
 
     if (eventType === 'copy_paste_attempt') {
       await client.query(
@@ -584,7 +599,7 @@ router.post('/sessions/:sessionId/malpractice', async (req, res) => {
       return res.json({
         terminated: false,
         eventType,
-        message: 'Copy/paste is restricted outside the code editor. This attempt has been recorded.',
+        message: 'Copy/paste is disabled in the answer editor during this examination. This attempt has been recorded.',
       });
     }
 
@@ -719,6 +734,9 @@ router.post('/sessions/:sessionId/submit', async (req, res) => {
 
     const examRes = await client.query(`SELECT * FROM exams WHERE exam_id = $1`, [session.exam_id]);
     const exam = examRes.rows[0];
+    if (session.status === 'in_progress' && (exam.status !== 'active' || Date.now() < new Date(exam.start_time).getTime())) {
+      return res.status(403).json({ error: 'Exam access is blocked until the examination is started.' });
+    }
     const finalStatus = autoSubmitted ? 'auto_submitted' : 'submitted';
     const summary = await finalizeAndScoreSession(client, session, exam, finalStatus, null);
 

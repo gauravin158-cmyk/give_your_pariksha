@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const { authenticateApi, requireRole, getClientIp } = require('../middleware/auth');
 const { logAudit } = require('../utils/audit');
+const { validatePassword } = require('../utils/validators');
 
 const router = express.Router();
 router.use(authenticateApi, requireRole('Admin'));
@@ -108,6 +109,10 @@ router.post('/users', async (req, res) => {
   if (!name || !email || !password || !role_name) {
     return res.status(400).json({ error: 'Name, email, password, and role are required.' });
   }
+  const pwdError = validatePassword(password);
+  if (pwdError) {
+    return res.status(400).json({ error: pwdError });
+  }
 
   try {
     const roleRes = await pool.query(`SELECT role_id FROM roles WHERE role_name = $1`, [role_name]);
@@ -199,8 +204,9 @@ router.put('/users/:userId', async (req, res) => {
 // Change or reset user password (Admin-only)
 router.post('/users/:userId/reset-password', async (req, res) => {
   const { newPassword } = req.body || {};
-  if (!newPassword || String(newPassword).length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+  const pwdError = validatePassword(newPassword);
+  if (pwdError) {
+    return res.status(400).json({ error: pwdError });
   }
   try {
     const hashed = await bcrypt.hash(newPassword, 10);
